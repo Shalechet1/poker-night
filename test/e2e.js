@@ -14,11 +14,11 @@ const out = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'index
 
   await p.goto(url); await shot('1-empty');
   await btn('ערב חדש').click(); await shot('2-new'); await p.click('summary'); await p.fill('#nname', 'ערב חמישי'); await p.selectOption('#seats', '6'); await ok('פתח ערב');
-  for (const [i, n] of [[1, 'נועה'], [3, 'יוסי'], [4, 'דנה'], [5, 'אורי']]) { await p.getByLabel(`מקום ${i} פנוי, הוסף שחקן`).click(); await p.fill('#pname', n); await ok('הוסף לשולחן'); }
+  for (const [i, n] of [[1, 'נועה'], [3, 'יוסי'], [4, 'דנה'], [5, 'אורי']]) { await p.getByLabel(`מקום ${i} פנוי, הוסף שחקן`).click(); A.notEqual(await p.evaluate(() => document.activeElement.nodeName), 'INPUT'); await p.fill('#pname', n); await ok('הוסף לשולחן'); await ok('סיום'); }
   // the list: manual names were saved and are offered again, one tap seats them
   A.deepEqual(await p.evaluate(() => people().map(x => x.name)), ['נועה', 'יוסי', 'דנה', 'אורי']);
   // validation
-  await btn('הוסף שחקן').click(); await p.fill('#pname', 'נועה'); await ok('הוסף לשולחן'); A.match(await p.textContent('#err'), /כבר יש/); await ok('ביטול');
+  await btn('הוסף שחקן').click(); await p.fill('#pname', 'נועה'); await ok('הוסף לשולחן'); A.match(await p.textContent('#err'), /כבר יש/); await ok('סיום');
   const tap = n => card(n).click();
   await tap('אורי'); await shot('3a-act'); await p.fill('#amt', '-50'); await ok('הוסף טעינה'); A.match(await p.textContent('#err'), /שלילי/);
   await p.fill('#amt', '50.50'); await ok('הוסף טעינה'); await tap('אורי'); await p.locator('.quick button').nth(2).click(); // one tap adds 200
@@ -52,11 +52,12 @@ const out = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'index
   const s = await S(); A.ok(s.settled); A.deepEqual(Object.fromEntries(s.rows.map(r => [r.name, r.net / 100])), { יוסי: -60, דנה: 10, אורי: -250, נועה: 300 }); A.equal(await p.locator('.moves li').count(), 3);
   await shot('6-settled', 1); await btn('העתק סיכום לוואטסאפ').click(); console.log(await p.inputValue('#out')); await shot('7-text'); await ok('סגור');
   // history stays separate
-  await p.click('#brand'); await btn('רשימת השחקנים').click(); await p.fill('#other', "ז'וז'ו"); await ok('הוסף'); await p.fill('#other', "ז'וז'ו"); await ok('הוסף'); A.match(await p.textContent('#err'), /כבר/); await p.fill('#other', 'זמני'); await ok('הוסף'); await p.getByLabel('הסר את זמני').click(); await shot('8a-people'); await ok('סגור');
+  await p.click('#brand'); await btn('רשימת השחקנים').click(); await p.fill('#other', "ז'וז'ו"); await ok('הוסף לרשימה'); await p.fill('#other', "ז'וז'ו"); await ok('הוסף לרשימה'); A.match(await p.textContent('#err'), /כבר/); await p.fill('#other', 'זמני, נועה,\n אחר '); await ok('הוסף לרשימה'); A.equal(await p.locator('#sheet .log li').count(), 7); await p.getByLabel('הסר את אחר').click(); await p.getByLabel('הסר את זמני').click(); await shot('8a-people'); await ok('סגור');
   await btn('ערב חדש').click(); A.equal(await p.locator('.who :checked').count(), 4); await p.locator('.who label', { hasText: 'יוסי' }).click(); await p.fill('#other', 'לוי'); await ok('הוסף לרשימה'); await shot('8b-new'); A.equal(await p.locator('.who :checked').count(), 4);
   await ok('פתח ערב'); await p.waitForSelector('.card'); A.deepEqual((await S()).rows.map(r => r.name + r.seat), ['לוי1', 'דנה4', 'אורי5', 'נועה6']); A.equal((await S()).buyIn, 40000);
   await p.getByLabel('מקום 2 פנוי, הוסף שחקן').click(); await shot('8c-add'); await p.fill('#pbuy', '150'); await btn("ז'וז'ו", sheet).click(); A.equal((await S()).buyIn, 55000); A.equal((await S()).rows[1].name, "ז'וז'ו");
-  await btn('ביטול הפעולה').click(); A.equal((await S()).rows.length, 4);
+  // the dialog stays open on the next free seat with the same amount
+  await p.waitForSelector('text=מי יושב במקום 3?'); A.equal(await p.inputValue('#pbuy'), '150'); await btn('יוסי', sheet).click(); A.equal((await S()).buyIn, 70000); A.equal(await p.locator('.names button').count(), 0); await ok('סיום'); A.equal((await S()).rows.length, 6);
   await p.click('#brand'); await p.waitForSelector('.nights'); A.equal(await p.locator('.nights li').count(), 2); await shot('8-home');
   await p.getByLabel('מחק את ערב פוקר').click(); await ok('ביטול'); A.equal(await p.locator('.nights li').count(), 2);
   await p.getByLabel('מחק את ערב פוקר').click(); await ok('מחק לתמיד'); A.equal(await p.locator('.nights li').count(), 1);

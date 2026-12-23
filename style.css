@@ -106,3 +106,4 @@ textarea{font-weight:400;font-size:16px;line-height:1.5}
 @media(min-width:900px){.cols{grid-template-columns:1fr 1fr}}
 @media(min-width:1080px){.room{display:grid;grid-template-columns:minmax(0,1fr) 420px;min-height:calc(100vh - 116px)}.felt{padding-top:96px}.players{margin:0}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.4}}}
+h2:focus,h2:focus-visible{outline:none}#sheet textarea#other{margin-bottom:10px}.link[data-s=people]{color:var(--gold)}

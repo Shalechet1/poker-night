@@ -21,7 +21,8 @@ const lastNight = () => nights().filter(n => !n.demo).sort((x, y) => y.createdAt
 // The regular players, in the order they were saved.
 const people = () => { const seen = new Set(); return Object.entries(Store.all()).filter(([id]) => id[0] === '_').map(([id, p]) => ({ id, name: String(p.name), at: p.at || 0 }))
   .sort((x, y) => x.at - y.at || x.id.localeCompare(y.id)).filter(p => !seen.has(p.name) && seen.add(p.name)); };
-function savePerson(name) { if (!people().some(p => p.name === name)) Store.create('_' + uid(), { name, at: Date.now() }); }
+const namesIn = text => [...new Set(String(text).split(/[,\n;]+/).map(x => x.trim().slice(0, 24)).filter(Boolean))]; // "a, b, c" or one per line
+function savePerson(name) { if (!people().some(p => p.name === name)) Store.create('_' + uid(), { name, at: Math.max(Date.now(), ...people().map(p => p.at + 1)) }); }
 
 /* ---------- keeps nodes (and focus, taps, half-typed text) across redraws ---------- */
 function morph(a, b) {
@@ -178,11 +179,11 @@ function sheetHtml(d) {
   if (d.s === 'new') {
     const last = lastNight(), came = last ? summarize(last).rows.map(r => r.name) : [], all = people();
     const names = [...all, ...came.filter(x => !all.some(p => p.name === x)).map((name, i) => ({ id: '_x' + i, name }))];
-    return `<h2>ערב חדש</h2><label for="nbuy">עם כמה כל שחקן נכנס? (₪)</label><input id="nbuy" name="buyin" inputmode="decimal" dir="ltr" autocomplete="off" value="${val(last ? last.buyin : 10000)}">
+    return `<h2 tabindex="-1" autofocus>ערב חדש</h2><label for="nbuy">עם כמה כל שחקן נכנס? (₪)</label><input id="nbuy" name="buyin" inputmode="decimal" dir="ltr" autocomplete="off" value="${val(last ? last.buyin : 10000)}">
       ${seatCount(last ? last.seats : 8)}
 <h3>מי משחק הערב?</h3><p class="dim">כל מי שתסמן ייכנס עם הסכום שלמעלה.</p>
       <div class="who">${names.map(p => `<label data-k="${p.id}"><input type="checkbox" id="w${p.id}" name="who" value="${esc(p.name)}" ${came.includes(p.name) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('')}</div>
-      <div class="amount"><input id="other" name="other" maxlength="24" autocomplete="off" placeholder="שם נוסף" aria-label="שם נוסף"><button type="button" class="big" data-a="addWho">הוסף לרשימה</button></div>
+      <div class="amount"><input id="other" name="other" autocomplete="off" placeholder="שם נוסף" aria-label="שם נוסף"><button type="button" class="big" data-a="addWho">הוסף לרשימה</button></div>
       <details><summary>שם ותאריך</summary><label for="nname">שם הערב</label><input id="nname" name="name" maxlength="40" value="ערב פוקר">
       <label for="ndate">תאריך</label><input id="ndate" name="date" type="date" value="${today()}"></details>
       <p class="err" id="err" role="alert"></p>${foot('פתח ערב')}`;
@@ -190,9 +191,9 @@ function sheetHtml(d) {
   if (d.s === 'backup') return `<h2>גיבוי ושחזור</h2><p>הנתונים שמורים רק במכשיר הזה. שמור קובץ גיבוי מדי פעם, למשל אחרי כל ערב.</p>
     <div class="row"><button type="button" class="gold big wide" data-a="saveBackup">שמור קובץ גיבוי</button></div>
     <label for="bfile">שחזור מקובץ</label><input id="bfile" type="file" accept=".json,application/json"><p class="dim">השחזור מוסיף ערבים ושחקנים חסרים ולא מוחק דבר.</p><p class="err" id="err" role="alert"></p><div class="row"><button type="button" class="big" data-a="back">סגור</button></div>`;
-  if (d.s === 'people') return `<h2>רשימת השחקנים</h2><p class="dim">השמות שמוצעים בכל ערב. הסרה מכאן לא משנה ערבים קודמים.</p>
+  if (d.s === 'people') return `<h2 tabindex="-1" autofocus>רשימת השחקנים</h2><p class="dim">השמות שמוצעים בכל ערב. הסרה מכאן לא משנה ערבים קודמים.</p>
     <ul class="log">${people().map(p => `<li data-k="${p.id}"><span>${esc(p.name)}</span><button type="button" data-a="dropPerson" data-id="${p.id}" aria-label="הסר את ${esc(p.name)}">הסר</button></li>`).join('') || '<li>הרשימה ריקה.</li>'}</ul>
-    <label for="other">שחקן חדש</label><div class="amount"><input id="other" name="other" maxlength="24" autocomplete="off"><button class="gold big">הוסף</button></div><p class="err" id="err" role="alert"></p><div class="row"><button type="button" class="big" data-a="back">סגור</button></div>`;
+    <label for="other">הוסף שחקנים</label><textarea id="other" name="other" rows="3" placeholder="שם אחד, או כמה שמות עם פסיקים ביניהם"></textarea><button class="gold big wide">הוסף לרשימה</button><p class="err" id="err" role="alert"></p><div class="row"><button type="button" class="big" data-a="back">סגור</button></div>`;
   const n = night(); if (!n) return ''; const s = summarize(n), r = s.rows.find(x => x.id === d.p);
   if (d.s === 'edit') return `<h2>הגדרות הערב</h2><label for="ename">שם הערב</label><input id="ename" name="name" maxlength="40" value="${esc(n.name)}"><label for="edate">תאריך</label><input id="edate" name="date" type="date" value="${esc(n.date)}" required>${seatCount(n.seats)}
     <label for="ebuy">עם כמה כל שחקן נכנס? (₪)</label><input id="ebuy" name="buyin" inputmode="decimal" dir="ltr" autocomplete="off" value="${val(n.buyin)}"><p class="err" id="err" role="alert"></p>${foot('שמור')}
@@ -200,10 +201,10 @@ function sheetHtml(d) {
   if (d.s === 'add') {
     const known = people().filter(p => !s.rows.some(r => r.name === p.name));
     const free = d.i || Array.from({ length: n.seats }, (_, i) => i + 1).find(i => !s.rows.some(p => p.seat === i)) || 0;
-    return `<h2>${free ? `מי יושב במקום ${free}?` : 'מי מצטרף?'}</h2><label for="pbuy">עם כמה נכנס? (₪)</label><input id="pbuy" name="amount" inputmode="decimal" dir="ltr" autocomplete="off" value="${val(n.buyin)}"><input type="hidden" name="seat" value="${free}">
-      ${known.length ? `<div class="picks names">${known.map(p => `<button type="button" data-k="${p.id}" data-a="join" data-v="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div>` : ''}
+    return `<h2 tabindex="-1" autofocus>${free ? `מי יושב במקום ${free}?` : 'מי מצטרף?'}</h2><label for="pbuy">עם כמה נכנס? (₪)</label><input id="pbuy" name="amount" inputmode="decimal" dir="ltr" autocomplete="off" value="${esc(d.amt ?? val(n.buyin))}"><input type="hidden" name="seat" value="${free}">
+      ${known.length ? `<div class="picks names">${known.map(p => `<button type="button" data-k="${p.id}" data-a="join" data-v="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div>` : people().length ? '' : '<button type="button" class="link" data-a="open" data-s="people">הכן רשימת שחקנים קבועה</button>'}
       <label for="pname">${known.length ? 'שחקן אחר' : 'שם'}</label><div class="amount"><input id="pname" name="name" maxlength="24" autocomplete="off"><button class="gold big">הוסף לשולחן</button></div><p class="err" id="err" role="alert"></p>
-      <div class="row"><button type="button" class="big" data-a="back">ביטול</button></div>`;
+      <div class="row"><button type="button" class="big" data-a="back">סיום</button></div>`;
   }
   if (d.s === 'gap') return `<h2>לסגור עם פער של ${money(Math.abs(s.gap))}?</h2><p>נכנסו ${money(s.buyIn)} ויצאו ${money(s.cashOut)}. שום נתון של שחקן לא ישתנה, והפער יופיע בסיכום.</p>
     <label class="check"><input type="checkbox" id="gapok" name="ok" required> <span>בדקתי את הסכומים ואני מאשר את הפער</span></label><p class="err" id="err" role="alert"></p>${foot('אשר וסגור את הערב')}`;
@@ -262,8 +263,8 @@ const submit = {
     const buyin = parseMoney(f.buyin);
         if (!buyin.value) return fail(buyin.error || 'צריך סכום גדול מאפס', '#nbuy');
     const last = lastNight(), id = uid(), now = Date.now(), players = {}, tx = {}, taken = new Set();
-    const who = [...document.querySelectorAll('#sheet [name=who]:checked')].map(x => x.value), extra = f.other.trim();
-    if (extra && !who.includes(extra)) { who.push(extra); savePerson(extra); }
+    const who = [...document.querySelectorAll('#sheet [name=who]:checked')].map(x => x.value), extra = namesIn(f.other);
+    extra.forEach(x => { savePerson(x); if (!who.includes(x)) who.push(x); });
     const seats = Math.max(Number(f.seats), Math.min(14, who.length)), before = last ? summarize(last).rows : []; // the table grows if more were picked
     const seatOf = {}; // same seats as last time, everyone else in the free ones
     who.forEach(x => { const s = before.find(r => r.name === x)?.seat; if (s && s <= seats && !taken.has(s)) taken.add(seatOf[x] = s); });
@@ -274,7 +275,11 @@ const submit = {
     Store.create(id, { name: f.name.trim() || 'ערב פוקר', date: f.date || today(), seats, buyin: buyin.value, status: 'live', createdAt: now, updatedAt: now, players, tx, events: {}, cash: {} });
     stack = []; location.hash = 'table-' + id; drawSheet(); toast('הערב נפתח');
   },
-  people(d, f) { const x = f.other.trim(); if (!x || people().some(p => p.name === x)) return fail(x ? 'השם כבר ברשימה' : 'צריך שם', '#other'); $('#other').value = ''; savePerson(x); toast(`${x} נוסף לרשימה`); },
+  people(d, f) {
+    const all = namesIn(f.other), fresh = all.filter(x => !people().some(p => p.name === x));
+    if (!fresh.length) return fail(all.length ? 'השמות כבר ברשימה' : 'צריך שם', '#other');
+    $('#other').value = ''; fresh.forEach(savePerson); toast(fresh.length === 1 ? `${fresh[0]} נוסף לרשימה` : `${fresh.length} שחקנים נוספו לרשימה`);
+  },
   edit(d, f) {
     const n = night(), seats = Number(f.seats), buyin = parseMoney(f.buyin), over = summarize(n).rows.filter(r => r.seat > seats);
     if (!f.date) return fail('צריך תאריך', '#edate');
@@ -288,8 +293,8 @@ const submit = {
     if (a.error || a.value === 0) return fail(a.error || 'הסכום צריך להיות גדול מאפס, או ריק', '#pbuy');
     const p = uid(), at = Date.now();
     patch({ players: { [p]: { name, seat: Number(f.seat), at } }, ...(a.empty ? {} : { tx: { [uid()]: { p, type: 'initial', amount: a.value, at } } }) });
-    if (!night().demo) savePerson(name);
-    back(); toast(`${name} בשולחן${a.empty ? '' : `, נכנס עם ${plain(a.value)}`}`, 0, () => patch({ players: { [p]: { removed: true, seat: 0 } } }));
+    savePerson(name); // stays open on the next free seat, so several players can be seated in a row
+    stack[stack.length - 1] = { s: 'add', amt: f.amount, last: p }; drawSheet(); toast(`${name} בשולחן${a.empty ? '' : `, נכנס עם ${plain(a.value)}`}`);
   },
   act(d, f) { const a = parseMoney(f.amount); if (!a.value) return fail(a.error || 'צריך סכום גדול מאפס', '#amt'); addTx(d.p, a.value); },
   tx(d, f) {
@@ -344,8 +349,8 @@ const acts = {
   quick(d) { addTx(d.p, Number(d.v)); },
   tap(d) { open({ s: Store.readOnly ? 'player' : 'act', p: d.p }); },
   join(d) { submit.add(stack[stack.length - 1], { ...Object.fromEntries(new FormData($('#sheet form'))), name: d.v }); },
-  addWho() { const x = $('#other').value.trim(); if (!x) return $('#other').focus(); $('#other').value = ''; savePerson(x);
-    const box = [...document.querySelectorAll('#sheet [name=who]')].find(b => b.value === x); if (box) box.checked = true; $('#other').focus(); },
+  addWho() { const xs = namesIn($('#other').value); if (!xs.length) return $('#other').focus(); $('#other').value = ''; xs.forEach(savePerson);
+    document.querySelectorAll('#sheet [name=who]').forEach(b => { if (xs.includes(b.value)) b.checked = true; }); },
   async saveBackup() {
     const file = new File([JSON.stringify(Store.export())], `poker-backup-${today()}.json`, { type: 'application/json' });
     if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -450,7 +455,7 @@ document.addEventListener('keydown', e => { // Enter moves to the next cash-out
 });
 
 Store.onchange = draw; Store.onerror = m => toast(m, 1);
-const fields = () => [...document.querySelectorAll('#sheet input,#sheet select')].filter(i => i.id && i.type !== 'file').map(i => [i.id, i.type === 'checkbox' ? i.checked : i.value]);
+const fields = () => [...document.querySelectorAll('#sheet input,#sheet select,#sheet textarea:not([readonly])')].filter(i => i.id && i.type !== 'file').map(i => [i.id, i.type === 'checkbox' ? i.checked : i.value]);
 const boot = data => {
   Store.start(); go();
   if (data && Array.isArray(data.stack) && data.stack.length) {
