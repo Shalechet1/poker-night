@@ -1,5 +1,5 @@
 const test = require('node:test'), A = require('node:assert');
-const { parseMoney, fmt, summarize, settle, merge } = require('../logic.js');
+const { parseMoney, fmt, summarize, settle, merge, playerStats } = require('../logic.js');
 const N = (players, extra) => {
   const n = { status: 'live', players: {}, tx: {}, events: {}, cash: {}, ...extra };
   players.forEach(([id, buys, cash], i) => {
@@ -59,3 +59,11 @@ test('fewest transfers: beats greedy, matches brute force', () => {
     const B = v.map((net, i) => ({ id: 'z' + i, net })); const t0 = Date.now(), t = settle(B); zeroes(B, t); A.ok(t.length < n); A.ok(Date.now() - t0 < 1500); }
 });
 test('merge', () => A.deepEqual(merge({ a: { x: 1 }, b: 1 }, { a: { y: 2 }, b: null }), { a: { x: 1, y: 2 }, b: null }));
+test('lifetime stats: closed settled nights only, by name, never the demo', () => {
+  const mk = (id, rows, x) => ({ ...N(rows, { status: 'closed', ...x }), id, name: id, createdAt: 1, date: x?.date || '2026-01-01' });
+  const s = playerStats([mk('n2', [['a', [100], 50], ['b', [100, 50], 200]], { date: '2026-02-01' }), mk('n1', [['a', [100], 200], ['c', [100], 0]]),
+    mk('open', [['a', [100], 900]], { status: 'live' }), mk('gap', [['a', [100], 900]]), mk('demo', [['a', [100], 100]], { demo: true }), mk('ok-gap', [['c', [100], 150]], { approved: { gap: 5000 } })]);
+  A.equal(s.count, 3); A.equal(s.skipped, 1); A.equal(s.players.reduce((t, p) => t + p.net, 0), 5000);
+  const a = s.players.find(p => p.name === 'a'); A.deepEqual([a.net, a.wins, a.games.length, a.best, a.worst, a.average, a.games[0].id], [5000, 1, 2, 10000, -5000, 2500, 'n1']);
+  A.equal(s.players.find(p => p.name === 'b').rebuys, 1); A.deepEqual(playerStats([]).players, []);
+});

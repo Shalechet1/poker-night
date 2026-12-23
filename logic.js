@@ -120,6 +120,29 @@ function settle(balances) {
   return out.sort((a, b) => b.amount - a.amount);
 }
 
+// Lifetime results per player name, computed from the nights themselves, so a
+// later correction or deletion is always reflected. Only closed, settled nights count.
+function playerStats(nights) {
+  const by = new Map(); let count = 0, pot = 0, skipped = 0;
+  for (const n of [...nights].sort((a, b) => String(a.date).localeCompare(b.date) || a.createdAt - b.createdAt)) {
+    if (n.demo || n.status !== 'closed') continue;
+    const s = summarize(n);
+    if (!s.settled) { skipped++; continue; }
+    count++; pot += s.buyIn;
+    for (const r of s.rows) {
+      const p = by.get(r.name) || { name: r.name, games: [], net: 0, invested: 0, wins: 0, rebuys: 0 };
+      p.games.push({ id: n.id, date: n.date, night: n.name, net: r.net, total: r.total });
+      p.net += r.net; p.invested += r.total; p.wins += r.net > 0 ? 1 : 0;
+      p.rebuys += r.tx.filter(t => !t.void && t.type === 'rebuy').length;
+      by.set(r.name, p);
+    }
+  }
+  const players = [...by.values()].map(p => ({ ...p, average: Math.round(p.net / p.games.length / 100) * 100,
+    best: Math.max(...p.games.map(g => g.net)), worst: Math.min(...p.games.map(g => g.net)) }))
+    .sort((a, b) => b.net - a.net || b.games.length - a.games.length || a.name.localeCompare(b.name));
+  return { players, count, pot, skipped };
+}
+
 // Merge a patch the way the database does: objects merge, anything else replaces.
 function merge(base, patch) {
   const out = { ...base };
@@ -130,4 +153,4 @@ function merge(base, patch) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { to, parseMoney, fmt, summarize, settle, merge };
+if (typeof module !== 'undefined') module.exports = { playerStats, to, parseMoney, fmt, summarize, settle, merge };

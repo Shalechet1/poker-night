@@ -92,6 +92,23 @@ function home() {
     }).join('')}</ul></section>`;
 }
 
+const share = p => Math.round(p.wins / p.games.length * 100);
+const played = k => k === 1 ? 'ערב אחד' : k + ' ערבים';
+let year = '';
+const statNights = () => nights().filter(n => !year || String(n.date).startsWith(year));
+function stats() {
+  const years = [...new Set(nights().filter(n => n.status === 'closed' && !n.demo).map(n => String(n.date).slice(0, 4)))].sort().reverse();
+  if (!years.includes(year)) year = '';
+  const s = playerStats(statNights()), max = Math.max(1, ...s.players.map(p => Math.abs(p.net)));
+  const note = s.skipped ? `<p class="warnt">${s.skipped === 1 ? 'ערב סגור אחד לא נספר' : s.skipped + ' ערבים סגורים לא נספרו'}, כי יש בהם פער או סכום חסר.</p>` : '';
+  if (!s.count) return `<section class="page"><h1>סטטיסטיקה</h1><p>כל ערב שתסגור ייכנס לכאן לבד, עם התוצאות של כל שחקן.</p>${note}<a class="btn gold big" href="#home">לכל הערבים</a></section>`;
+  return `<section class="page"><div class="head"><h1>סטטיסטיקה</h1>${years.length > 1 ? `<select id="year" aria-label="תקופה"><option value="">כל הזמנים</option>${years.map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}</div>
+    <p class="dim">${played(s.count)}, ${money(s.pot)} עברו בשולחן. לחיצה על שחקן מציגה את כל התוצאות שלו.</p>${note}
+    <ol class="rank">${s.players.map((p, i) => `<li data-k="${esc(p.name)}"><button data-a="open" data-s="career" data-p="${esc(p.name)}"><span class="place">${i + 1}</span><b>${esc(p.name)}</b><strong class="${tone(p.net)}">${money(p.net, 1)}</strong>
+      <span class="dim">${played(p.games.length)}, ${share(p)}% ברווח, ממוצע ${money(p.average, 1)}</span><i class="${tone(p.net)}" style="width:${(Math.abs(p.net) / max * 100).toFixed(1)}%"></i></button></li>`).join('')}</ol>
+    <div class="row"><button class="big" data-a="copyStats">העתק דירוג לוואטסאפ</button></div></section>`;
+}
+
 function status(r) { return r.finished ? `<span class="tag done">סיים ב־${clock(r.finishedAt)}</span>` : '<span class="tag live">פעיל</span>'; }
 
 function table(n, s) {
@@ -188,6 +205,12 @@ function sheetHtml(d) {
       <label for="ndate">תאריך</label><input id="ndate" name="date" type="date" value="${today()}"></details>
       <p class="err" id="err" role="alert"></p>${foot('פתח ערב')}`;
   }
+  if (d.s === 'career') { const p = playerStats(statNights()).players.find(x => x.name === d.p); if (!p) return '';
+    return `<div class="head"><h2 tabindex="-1" autofocus>${esc(p.name)}</h2>${year ? `<span class="dim">${esc(year)}</span>` : ''}</div>
+      <dl class="stats grid"><div><dt>סך הכול</dt><dd class="${tone(p.net)}">${money(p.net, 1)}</dd></div><div><dt>ממוצע לערב</dt><dd class="${tone(p.average)}">${money(p.average, 1)}</dd></div><div><dt>ערבים ברווח</dt><dd>${p.wins} מתוך ${p.games.length}</dd></div>
+      <div><dt>הערב הטוב</dt><dd class="${tone(p.best)}">${money(p.best, 1)}</dd></div><div><dt>הערב החלש</dt><dd class="${tone(p.worst)}">${money(p.worst, 1)}</dd></div><div><dt>טעינות לערב</dt><dd>${(p.rebuys / p.games.length).toFixed(1).replace('.0', '')}</dd></div></dl>
+      <h3>ערב אחרי ערב</h3><ul class="log">${[...p.games].reverse().map(g => `<li><a href="#summary-${g.id}" data-a="leave">${dateText(g.date)}</a><small>השקיע ${money(g.total)}</small><b class="${tone(g.net)}">${money(g.net, 1)}</b></li>`).join('')}</ul>
+      <div class="row"><button type="button" class="big" data-a="back">סגור</button></div>`; }
   if (d.s === 'backup') return `<h2>גיבוי ושחזור</h2><p>הנתונים שמורים רק במכשיר הזה. שמור קובץ גיבוי מדי פעם, למשל אחרי כל ערב.</p>
     <div class="row"><button type="button" class="gold big wide" data-a="saveBackup">שמור קובץ גיבוי</button></div>
     <label for="bfile">שחזור מקובץ</label><input id="bfile" type="file" accept=".json,application/json"><p class="dim">השחזור מוסיף ערבים ושחקנים חסרים ולא מוחק דבר.</p><p class="err" id="err" role="alert"></p><div class="row"><button type="button" class="big" data-a="back">סגור</button></div>`;
@@ -215,7 +238,7 @@ function sheetHtml(d) {
     ${r.finished ? `<p>${r.cash === null ? 'סיים לשחק, חסר Cash-out.' : `יצא עם ${money(r.cash)}, ${r.net ? (r.net > 0 ? 'רווח' : 'הפסד') + ' של ' + money(Math.abs(r.net)) : 'מאוזן'}.`}</p><div class="row"><button type="button" class="gold big" data-a="open" data-s="cash" data-p="${r.id}">${r.cash === null ? 'הזן' : 'תקן'} Cash-out</button><button type="button" class="big" data-a="return" data-p="${r.id}">חזר למשחק</button></div>`
     : `<div class="quick" aria-label="הוספה מהירה">${QUICK.map(v => `<button type="button" data-a="quick" data-p="${r.id}" data-v="${v}">${money(v, 1)}</button>`).join('')}</div>
       <label for="amt">${r.hasInitial ? 'טעינה בסכום אחר' : 'נכנס עם סכום אחר'}</label><div class="amount"><input id="amt" name="amount" inputmode="decimal" dir="ltr" autocomplete="off"><button class="gold big">${r.hasInitial ? 'הוסף טעינה' : 'הוסף כניסה'}</button></div><p class="err" id="err" role="alert"></p>
-      <button type="button" class="big wide" data-a="open" data-s="cash" data-p="${r.id}">Cash-out</button>`}
+      <div class="pair"><button type="button" class="big" data-a="open" data-s="cash" data-p="${r.id}">Cash-out</button><button type="button" class="big" data-a="bust" data-p="${r.id}">סיים בלי צ׳יפים</button></div>`}
     <div class="head"><button type="button" class="link" data-a="open" data-s="player" data-p="${r.id}">היסטוריה ותיקונים</button><button type="button" class="quiet" data-a="back">סגור</button></div>`;
   if (d.s === 'cash') return `<h2>Cash-out: ${esc(r.name)}</h2>${amountField('amt', 'עם כמה יצא?', r.stale ? '' : val(r.cash), 1)}${foot(r.finished ? 'שמור' : 'סיים לשחק')}`;
   if (d.s === 'tx') { const t = r.tx.find(x => x.id === d.id); if (!t) return '';
@@ -247,6 +270,21 @@ const open = d => { stack.push(d); drawSheet(); };
 const back = () => { stack.pop(); drawSheet(); };
 const fail = (msg, sel) => { $('#err').textContent = msg; const i = sel && $(sel); if (i) { i.setAttribute('aria-invalid', 'true'); i.focus(); } };
 
+/* ---------- on-screen keyboard: keep the dialog just above it, small, with the field in view ---------- */
+const vv = window.visualViewport; let tallest = 0, lastWidth = 0;
+function fit() {
+  if (!vv || vv.scale > 1.05) return; // zoomed in by hand
+  if (lastWidth !== vv.width) { tallest = 0; lastWidth = vv.width; }
+  tallest = Math.max(tallest, vv.height);
+  const f = document.activeElement, el = $('#sheet'), typing = f && /^(INPUT|TEXTAREA)$/.test(f.nodeName) && !/checkbox|file|date/.test(f.type) && vv.height < tallest * 0.8;
+  const root = document.documentElement.style;
+  root.setProperty('--below', Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + 'px'); root.setProperty('--seen', Math.round(vv.height) + 'px');
+  el.classList.toggle('typing', !!typing && el.contains(f));
+  if (typing && el.contains(f)) { const a = f.getBoundingClientRect(), b = el.getBoundingClientRect(); if (a.top < b.top + 30 || a.bottom > b.bottom - 12) el.scrollTop += a.top - b.top - 44; }
+}
+vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
+document.addEventListener('focusin', () => requestAnimationFrame(fit)); document.addEventListener('focusout', () => requestAnimationFrame(fit));
+
 /* ---------- changes ---------- */
 function addTx(p, amount) {
   const id = uid(), type = summarize(night()).rows.find(r => r.id === p).hasInitial ? 'rebuy' : 'initial';
@@ -254,8 +292,13 @@ function addTx(p, amount) {
   toast(`${night().players[p].name}: ${type === 'rebuy' ? 'טעינה' : 'כניסה'} של ${plain(amount)}`, 0, () => patch({ tx: { [id]: { void: true } } }));
 }
 const setCash = (p, amount) => patch({ cash: { [p]: { amount, at: Date.now() } } });
+function cashOut(p, amount) {
+  const n = night(), r = summarize(n).rows.find(x => x.id === p), at = Date.now(), e = uid(), old = n.cash?.[p], ends = !r.finished;
+  stack = []; patch({ cash: { [p]: { amount, at } }, ...(ends && { events: { [e]: { p, type: 'finish', at, cash: amount } } }) }); drawSheet();
+  toast(amount ? `${r.name} יצא עם ${plain(amount)}` : `${r.name} סיים בלי צ׳יפים`, 0, () => patch({ cash: { [p]: old || { amount: null, at } }, ...(ends && { events: { [e]: { removed: true } } }) }));
+}
 function nameError(n, name, self) { return !name ? 'צריך שם' : summarize(n).rows.some(r => r.id !== self && r.name === name) ? 'כבר יש שחקן בשם הזה. הוסף אות או כינוי' : ''; }
-function doClose(extra) { patch({ status: 'closed', closedAt: Date.now(), ...extra }); toast('הערב נסגר ונשמר'); }
+function doClose(extra) { patch({ status: 'closed', closedAt: Date.now(), ...extra }); toast(night().demo ? 'הערב נסגר. ערב לדוגמה לא נכנס לסטטיסטיקה' : 'הערב נסגר ונכנס לסטטיסטיקה'); }
 
 const submit = {
   confirm(d) { stack.pop(); acts[d.act](d); drawSheet(); },
@@ -303,10 +346,8 @@ const submit = {
     back(); toast('הסכום עודכן');
   },
   cash(d, f) {
-    const a = parseMoney(f.amount), n = night(), r = summarize(n).rows.find(x => x.id === d.p), at = Date.now(), e = uid(), old = n.cash?.[d.p];
-    if (a.error || a.empty) return fail(a.error || 'צריך סכום. אם יצא בלי כלום, הזן 0', '#amt');
-    stack = []; patch({ cash: { [d.p]: { amount: a.value, at } }, ...(r.finished ? {} : { events: { [e]: { p: d.p, type: 'finish', at, cash: a.value } } }) }); drawSheet();
-    toast(`${r.name} יצא עם ${plain(a.value)}`, 0, () => patch({ cash: { [d.p]: old || { amount: null, at } }, ...(r.finished ? {} : { events: { [e]: { removed: true } } }) }));
+    const a = parseMoney(f.amount); if (a.error || a.empty) return fail(a.error || 'צריך סכום. אם יצא בלי כלום, הזן 0', '#amt');
+    cashOut(d.p, a.value);
   },
   player(d, f) {
     const name = f.name.trim(), e = nameError(night(), name, d.p); if (e) return fail(e, '#rname');
@@ -337,15 +378,18 @@ function summaryText(n, movesOnly) {
   }
   return L.join('\n').trim();
 }
-async function copy(only) {
-  const text = summaryText(night(), only); let copied = false;
+async function copy(text) {
+  let copied = false;
   try { await navigator.clipboard.writeText(text); copied = true; } catch {}
-  open({ s: 'text', text, copied }); if (copied) toast('הסיכום הועתק');
+  open({ s: 'text', text, copied }); if (copied) toast('הטקסט הועתק');
 }
 
 const acts = {
   open(d) { open({ s: d.s, ...(d.p && { p: d.p }), ...(d.id && { id: d.id }), ...(d.i && { i: Number(d.i) }) }); },
   back, undo() { const f = undoFn; undoFn = null; try { $('#toast').hidePopover(); } catch {} f && f(); },
+  bust(d) { cashOut(d.p, 0); },
+  leave() { stack = []; drawSheet(); },
+  copyStats() { const s = playerStats(statNights()); copy([`*דירוג הפוקר שלנו${year ? ' ' + year : ''}*`, played(s.count), '', ...s.players.map((p, i) => `${i + 1}. ${p.name}: *${plain(p.net, 1)}* (${played(p.games.length)})`)].join('\n')); },
   quick(d) { addTx(d.p, Number(d.v)); },
   tap(d) { open({ s: Store.readOnly ? 'player' : 'act', p: d.p }); },
   join(d) { submit.add(stack[stack.length - 1], { ...Object.fromEntries(new FormData($('#sheet form'))), name: d.v }); },
@@ -388,7 +432,7 @@ const acts = {
     if (s.gap && !s.gapApproved) return open({ s: 'gap' });
     doClose(); },
   reopen() { patch({ status: 'live', closedAt: null }); toast('הערב פתוח שוב'); },
-  copy() { copy(); }, copyMoves() { copy(true); }, demo,
+  copy() { copy(summaryText(night())); }, copyMoves() { copy(summaryText(night(), true)); }, demo,
 };
 
 function demo() {
@@ -411,8 +455,8 @@ function draw() {
   const n = route.id && night(), main = $('#main');
   if (route.id && !n && Store.ready) { stack = []; drawSheet(); }
   $('#sync').textContent = Store.readOnly ? 'צפייה בלבד' : { connecting: 'מתחבר…', offline: 'אין חיבור', local: Store.localOk === false ? 'לא נשמר בדפדפן הזה' : 'במכשיר בלבד', cloud: Store.pending ? 'שומר…' : 'נשמר' }[Store.status] || '';
-  into($('#tabs'), n ? `<a href="#table-${n.id}" ${route.v === 'table' ? 'aria-current="page"' : ''}>שולחן</a><a href="#summary-${n.id}" ${route.v === 'summary' ? 'aria-current="page"' : ''}>התחשבנות</a>` : '');
-  const html = !Store.ready && !(route.id && n) ? '<p class="wait">טוען את הערבים…</p>' : route.v === 'home' ? home()
+  into($('#tabs'), n ? `<a href="#table-${n.id}" ${route.v === 'table' ? 'aria-current="page"' : ''}>שולחן</a><a href="#summary-${n.id}" ${route.v === 'summary' ? 'aria-current="page"' : ''}>התחשבנות</a>` : `<a href="#home" ${route.v === 'home' ? 'aria-current="page"' : ''}>ערבים</a><a href="#stats" ${route.v === 'stats' ? 'aria-current="page"' : ''}>סטטיסטיקה</a>`);
+  const html = !Store.ready && !(route.id && n) ? '<p class="wait">טוען את הערבים…</p>' : route.v === 'home' ? home() : route.v === 'stats' ? stats()
     : !n ? '<section class="page"><h1>הערב לא נמצא</h1><p>ייתכן שנמחק במכשיר אחר.</p><a class="btn gold" href="#home">לכל הערבים</a></section>'
     : `<h2 class="title">${esc(n.name)}${n.status === 'closed' ? ' <span class="tag">נסגר</span>' : ''}</h2>` + (route.v === 'table' ? table : summary)(n, summarize(n));
   into(main, html);
@@ -420,7 +464,7 @@ function draw() {
 }
 function go() {
   const m = /^#(table|summary)-([\w-]+)$/.exec(location.hash), was = route.v + route.id;
-  route = m ? { v: m[1], id: m[2] } : { v: 'home' }; moving = null; cashErr = {};
+  route = m ? { v: m[1], id: m[2] } : { v: location.hash === '#stats' ? 'stats' : 'home' }; moving = null; cashErr = {};
   if (was !== route.v + route.id) { $('#main').innerHTML = ''; scrollTo(0, 0); }
   draw();
 }
@@ -445,6 +489,7 @@ document.addEventListener('input', e => {
   if (v !== old) setCash(p, v); else draw();
 });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'year') { year = e.target.value; return draw(); }
   if (e.target.id !== 'bfile' || !e.target.files[0]) return;
   try { const r = Store.import(JSON.parse(await e.target.files[0].text())); back(); toast(`שוחזרו ${r.nights} ערבים ו־${r.people} שחקנים`); }
   catch { fail('זה לא קובץ גיבוי של האפליקציה', '#bfile'); }
@@ -457,7 +502,7 @@ document.addEventListener('keydown', e => { // Enter moves to the next cash-out
 Store.onchange = draw; Store.onerror = m => toast(m, 1);
 const fields = () => [...document.querySelectorAll('#sheet input,#sheet select,#sheet textarea:not([readonly])')].filter(i => i.id && i.type !== 'file').map(i => [i.id, i.type === 'checkbox' ? i.checked : i.value]);
 const boot = data => {
-  Store.start(); go();
+  fit(); Store.start(); go();
   if (data && Array.isArray(data.stack) && data.stack.length) {
     stack = data.stack; drawSheet();
     (data.fields || []).forEach(([id, v]) => { const i = document.getElementById(id); if (i) i.type === 'checkbox' ? i.checked = v : i.value = v; });

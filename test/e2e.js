@@ -51,6 +51,9 @@ const out = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'index
   await cash('דנה', '210'); await p.waitForSelector('text=הקופה מאוזנת'); await p.evaluate(() => document.activeElement.blur());
   const s = await S(); A.ok(s.settled); A.deepEqual(Object.fromEntries(s.rows.map(r => [r.name, r.net / 100])), { יוסי: -60, דנה: 10, אורי: -250, נועה: 300 }); A.equal(await p.locator('.moves li').count(), 3);
   await shot('6-settled', 1); await btn('העתק סיכום לוואטסאפ').click(); console.log(await p.inputValue('#out')); await shot('7-text'); await ok('סגור');
+  // the closed night is in the lifetime stats; tapping a player lists the nights
+  await p.click('#brand'); await p.click('#tabs a:last-child'); await p.waitForSelector('.rank'); A.equal(await p.locator('.rank li').count(), 4); A.match(await p.locator('.rank li').first().textContent(), /נועה.*\+300/); await shot('8d-stats');
+  await p.locator('.rank button').first().click(); await shot('8e-career'); await ok('סגור'); await btn('העתק דירוג לוואטסאפ').click(); A.match(await p.inputValue('#out'), /1\. נועה/); await ok('סגור');
   // history stays separate
   await p.click('#brand'); await btn('רשימת השחקנים').click(); await p.fill('#other', "ז'וז'ו"); await ok('הוסף לרשימה'); await p.fill('#other', "ז'וז'ו"); await ok('הוסף לרשימה'); A.match(await p.textContent('#err'), /כבר/); await p.fill('#other', 'זמני, נועה,\n אחר '); await ok('הוסף לרשימה'); A.equal(await p.locator('#sheet .log li').count(), 7); await p.getByLabel('הסר את אחר').click(); await p.getByLabel('הסר את זמני').click(); await shot('8a-people'); await ok('סגור');
   await btn('ערב חדש').click(); A.equal(await p.locator('.who :checked').count(), 4); await p.locator('.who label', { hasText: 'יוסי' }).click(); await p.fill('#other', 'לוי'); await ok('הוסף לרשימה'); await shot('8b-new'); A.equal(await p.locator('.who :checked').count(), 4);
@@ -69,6 +72,10 @@ const out = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'index
     await r.setInputFiles('#bfile', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backup) }); await r.waitForSelector('.nights'); A.equal(await r.evaluate(() => people().length), 6); A.equal(await r.locator('.nights li').count(), 1);
     await r.evaluate(() => navigator.serviceWorker.ready); await r.waitForFunction(async () => !!(await caches.match('app.js'))); await r.reload(); await new Promise(d => { srv.close(d); srv.closeAllConnections(); });
     await r.reload(); await r.waitForSelector('.nights li'); await c3.close(); }
+  // finish without chips: one tap, undoable
+  await p.locator('.nights a').click(); await p.waitForSelector('.cash'); 
+  await p.evaluate(() => demo()); await p.waitForSelector('.card'); await tap('אורי'); await ok('סיים בלי צ׳יפים'); { const r = (await S()).rows.find(x => x.name === 'אורי'); A.ok(r.finished); A.equal(r.cash, 0); A.equal(r.net, -35000); }
+  await btn('ביטול הפעולה').click(); { const r = (await S()).rows.find(x => x.name === 'אורי'); A.ok(!r.finished); A.equal(r.cash, null); }
   // demo data and wide screens
   await p.evaluate(() => demo()); await p.waitForSelector('.card'); { const d = await S(); A.equal(d.buyIn, 90000); A.deepEqual(d.rows.map(r => r.finished), [false, true, false, false, false]); A.equal(d.stale.length, 1); }
   await p.setViewportSize({ width: 1280, height: 860 }); await shot('9-desktop'); await p.setViewportSize({ width: 720, height: 860 }); await shot('10-pane');
