@@ -19,8 +19,9 @@ const Cloud = (() => {
     if (!r.ok) throw { code: r.status >= 500 ? 'unavailable' : 'auth', reason: String(j.error?.message || '') };
     return j;
   };
-  C.login = async code => { const j = await post(AUTH, JSON.stringify({ email: EMAIL, password: code, returnSecureToken: true }), 'application/json'); keep(j.refreshToken, j.idToken, j.expiresIn); };
-  C.logout = () => { streams.forEach(s => s.stop()); streams = []; forget(); };
+  const quiet = () => { streams.forEach(s => s.stop()); streams = []; };
+  C.login = async code => { const j = await post(AUTH, JSON.stringify({ email: EMAIL, password: code, returnSecureToken: true }), 'application/json'); quiet(); keep(j.refreshToken, j.idToken, j.expiresIn); };
+  C.logout = () => { quiet(); forget(); };
 
   function token(force) {
     if (!force && id && Date.now() < expires) return Promise.resolve(id);

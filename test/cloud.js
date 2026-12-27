@@ -28,8 +28,21 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { if (await f()
   const a = await phone(), c = await phone();
   await mk(a, 'n1', 'של הראשון'); await a.evaluate(() => { savePerson('אלף'); savePerson('בית'); }); await mk(c, 'n2', 'של השני', 2); await c.evaluate(() => { savePerson('אלף'); savePerson('גימל'); });
   await join(a, 'nope'); await a.waitForSelector('text=הקוד לא נכון'); A.deepEqual(tree.nights, {}); await a.fill('#code', code); await a.getByRole('button', { name: 'התחבר', exact: true }).click();
-  await until(() => tree.nights.n1 && Object.keys(tree.people).length === 2, 'first upload'); await join(c, code);
-  await until(() => tree.nights.n2, 'second upload'); await until(() => a.evaluate(() => nights().length === 2 && people().length === 3), 'merge on first phone'); await until(() => c.evaluate(() => nights().length === 2 && people().length === 3), 'merge on second phone');
+  // two separate spaces: joining uploads nothing and shows only the group's data
+  const names = p => p.evaluate(() => nights().map(n => n.name).sort()), copyOwn = async p => { await p.getByRole('button', { name: 'ניהול' }).click(); await p.getByRole('button', { name: 'העתק ערב פרטי אחד לקבוצה' }).click(); await p.getByRole('button', { name: 'העתק לקבוצה', exact: true }).click(); };
+  await until(() => a.evaluate(() => Store.status === 'cloud'), 'joined'); await a.waitForTimeout(700); A.deepEqual(tree, { nights: {}, people: {} }); A.deepEqual(await names(a), []);
+  await join(c, code); await until(() => c.evaluate(() => Store.status === 'cloud'), 'joined'); A.deepEqual(await names(c), []);
+  // a guest who never joins keeps everything on the device
+  const g = await phone(); await mk(g, 'n9', 'של אורח', 3); await g.waitForTimeout(700); A.deepEqual(tree.nights, {}); A.deepEqual(await names(g), ['של אורח']);
+  // copying is an explicit choice
+  await copyOwn(a); await until(() => tree.nights.n1 && Object.keys(tree.people).length === 2, 'copy'); if (process.argv[2]) await a.screenshot({ path: process.argv[2] + '/g1.png' });
+  await copyOwn(c); await until(() => tree.nights.n2, 'second copy');
+  for (const p of [a, c]) await until(() => p.evaluate(() => nights().length === 2 && people().length === 3), 'both see both');
+  // a finished night reaches the other member's statistics, and not the guest's
+  await a.evaluate(() => Store.create('s1', { name: 'סגור', date: '2026-02-01', seats: 8, buyin: 100, status: 'closed', closedAt: 5, createdAt: 5, updatedAt: 5, players: { a: { name: 'אלף', seat: 1, at: 1 }, b: { name: 'בית', seat: 2, at: 2 } }, tx: { x: { p: 'a', type: 'initial', amount: 10000, at: 1 }, y: { p: 'b', type: 'initial', amount: 10000, at: 1 } }, cash: { a: { amount: 20000, at: 2 }, b: { amount: 0, at: 2 } }, events: {} }));
+  await c.click('#tabs a:last-child'); await c.waitForSelector('.rank li'); A.match(await c.locator('.rank li').first().textContent(), /אלף.*\+100/); if (process.argv[2]) await c.screenshot({ path: process.argv[2] + '/g2.png' });
+  await g.click('#tabs a:last-child'); await g.waitForSelector('text=המכשיר שלי'); A.equal(await g.locator('.rank li').count(), 0); if (process.argv[2]) await g.screenshot({ path: process.argv[2] + '/g3.png' });
+  await a.evaluate(() => Store.remove('s1')); await until(() => c.evaluate(() => nights().length === 2), 'removed'); await c.click('#tabs a:first-child');
   // both edit one night at the same moment: nothing is lost
   await Promise.all([a.evaluate(() => Store.patch('n1', { tx: { x1: { p: 'a', type: 'initial', amount: 100, at: 1 } } })), c.evaluate(() => Store.patch('n1', { tx: { x2: { p: 'a', type: 'rebuy', amount: 200, at: 2 } } }))]);
   for (const p of [a, c]) await until(() => p.evaluate(() => summarize(Store.all().n1).buyIn === 300), 'concurrent edits');
@@ -40,9 +53,10 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { if (await f()
   await c.evaluate(() => Store.remove('n2')); await until(() => a.evaluate(() => nights().length === 1), 'deletion'); await a.evaluate(() => { Store.patch('n2', { name: 'חצי' }); }); await until(() => a.evaluate(() => !Store.pending), 'late edit dropped'); A.ok(!tree.nights.n2);
   // the code is changed: nothing is lost, the new code resumes
   code = 'new-code'; gen++; subs.forEach(x => x.s.destroy()); await a.evaluate(() => Store.patch('n1', { name: 'שם חדש' })); await until(() => a.evaluate(() => Store.status === 'signin'), 'asks for the new code'); A.notEqual(tree.nights.n1.name, 'שם חדש');
-  await a.evaluate(() => { location.hash = 'home'; }); await join(a, code); await until(() => tree.nights.n1.name === 'שם חדש', 'queued change after new code');
-  // leaving keeps a copy and stops sharing
-  await a.waitForFunction(() => !Store.pending && Store.status === 'cloud'); await a.getByRole('button', { name: 'קבוצה משותפת' }).click(); await a.getByRole('button', { name: 'נתק את הטלפון הזה' }).click(); await a.evaluate(() => Store.patch('n1', { name: 'פרטי' })); await a.waitForTimeout(900);
-  A.equal(tree.nights.n1.name, 'שם חדש'); A.equal(await a.evaluate(() => nights()[0].name), 'פרטי');
+  await a.evaluate(() => { location.hash = 'home'; }); await a.getByRole('button', { name: 'הזן קוד חדש' }).click(); await a.fill('#code', code); await a.getByRole('button', { name: 'התחבר', exact: true }).click(); await until(() => tree.nights.n1.name === 'שם חדש', 'queued change after new code');
+  // leaving: back to this device's own nights, untouched by everything the group did, and no group data left behind
+  await a.waitForFunction(() => !Store.pending && Store.status === 'cloud'); await a.getByRole('button', { name: 'ניהול' }).click(); await a.getByRole('button', { name: 'התנתק מהקבוצה' }).click();
+  A.deepEqual(await names(a), ['של הראשון']); A.equal(await a.evaluate(() => localStorage.getItem('poker-night.group')), null); await a.evaluate(() => Store.patch('n1', { name: 'פרטי' })); await a.waitForTimeout(900); A.equal(tree.nights.n1.name, 'שם חדש');
+  await a.reload(); A.deepEqual(await names(a), ['פרטי']);
   A.deepEqual(errs, []); console.log('OK'); await b.close(); srv.close(); srv.closeAllConnections();
 })().catch(e => { console.error(e); process.exit(1); });
