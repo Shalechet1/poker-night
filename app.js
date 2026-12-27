@@ -78,8 +78,8 @@ function home() {
     <rect x="78" y="146" width="104" height="38" rx="19" fill="#072a19"/><text x="130" y="172" font-size="21" font-weight="800" text-anchor="middle" fill="#ffd84d" direction="ltr">0 ₪</text>
     ${[[130, 26], [34, 100], [226, 100], [34, 226], [226, 226], [130, 304]].map(([x, y]) => `<rect x="${x - 32}" y="${y - 16}" width="64" height="32" rx="8" fill="#1b1e21" stroke="#3b4146"/><rect x="${x - 19}" y="${y - 7}" width="38" height="5" rx="2.5" fill="#e9ecee"/><rect x="${x - 12}" y="${y + 3}" width="24" height="5" rx="2.5" fill="#5fd8f0"/>`).join('')}</svg>
     <h1>השולחן מוכן</h1><p>פתח ערב, הושב את החברים ותעד כל קנייה. בסוף תקבל רשימה קצרה של מי מעביר למי.</p>
-    <div class="row" ${W()}><button class="gold big" data-a="open" data-s="new">ערב חדש</button><button class="big" data-a="open" data-s="people">רשימת השחקנים</button></div>${Store.hosted ? '' : '<button class="link" data-a="open" data-s="backup">שחזור מגיבוי</button>'}<button class="link" data-a="demo" ${W()}>טען ערב לדוגמה</button></section>`;
-  return `<section class="page"><div class="head"><h1>הערבים שלנו</h1><div class="row" ${W()}>${Store.hosted ? '' : '<button class="big" data-a="open" data-s="backup">גיבוי</button>'}<button class="big" data-a="open" data-s="people">רשימת השחקנים</button><button class="gold big" data-a="open" data-s="new">ערב חדש</button></div></div>
+    <div class="row" ${W()}><button class="gold big" data-a="open" data-s="new">ערב חדש</button><button class="big" data-a="open" data-s="people">רשימת השחקנים</button></div>${Store.cloud ? `<button class="big" data-a="open" data-s="cloud">${Store.cloud.linked() && Store.status !== 'signin' ? 'קבוצה משותפת' : 'התחבר לקבוצה'}</button>` : ''}${Store.hosted ? '' : '<button class="link" data-a="open" data-s="backup">שחזור מגיבוי</button>'}<button class="link" data-a="demo" ${W()}>טען ערב לדוגמה</button></section>`;
+  return `<section class="page"><div class="head"><h1>הערבים שלנו</h1><div class="row" ${W()}>${Store.cloud ? `<button class="big" data-a="open" data-s="cloud">${Store.cloud.linked() && Store.status !== 'signin' ? 'קבוצה משותפת' : 'התחבר לקבוצה'}</button>` : ''}${Store.hosted ? '' : '<button class="big" data-a="open" data-s="backup">גיבוי</button>'}<button class="big" data-a="open" data-s="people">רשימת השחקנים</button><button class="gold big" data-a="open" data-s="new">ערב חדש</button></div></div>
     <ul class="nights">${list.map(n => {
       const s = summarize(n), top = s.complete && s.rows.reduce((a, b) => b.net > (a ? a.net : 0) ? b : a, null);
       const bad = n.status === 'closed' && !s.settled;
@@ -211,7 +211,10 @@ function sheetHtml(d) {
       <div><dt>הערב הטוב</dt><dd class="${tone(p.best)}">${money(p.best, 1)}</dd></div><div><dt>הערב החלש</dt><dd class="${tone(p.worst)}">${money(p.worst, 1)}</dd></div><div><dt>טעינות לערב</dt><dd>${(p.rebuys / p.games.length).toFixed(1).replace('.0', '')}</dd></div></dl>
       <h3>ערב אחרי ערב</h3><ul class="log">${[...p.games].reverse().map(g => `<li><a href="#summary-${g.id}" data-a="leave">${dateText(g.date)}</a><small>השקיע ${money(g.total)}</small><b class="${tone(g.net)}">${money(g.net, 1)}</b></li>`).join('')}</ul>
       <div class="row"><button type="button" class="big" data-a="back">סגור</button></div>`; }
-  if (d.s === 'backup') return `<h2>גיבוי ושחזור</h2><p>הנתונים שמורים רק במכשיר הזה. שמור קובץ גיבוי מדי פעם, למשל אחרי כל ערב.</p>
+  if (d.s === 'cloud') return Store.cloud.linked() && Store.status !== 'signin'
+    ? `<h2 tabindex="-1" autofocus>קבוצה משותפת</h2><p>הטלפון הזה מחובר. כל ערב ושחקן מופיעים אצל כל מי שמחובר לקבוצה, ושינויים מתעדכנים מיד.</p><div class="row"><button type="button" class="big" data-a="back">סגור</button><button type="button" class="big" data-a="leaveCloud">נתק את הטלפון הזה</button></div>`
+    : `<h2>התחבר לקבוצה</h2><p>הערבים והשחקנים שכבר שמורים כאן יתווספו למאגר המשותף.</p><label for="code">קוד הקבוצה</label><input id="code" name="code" type="password" dir="ltr" autocomplete="current-password" autofocus><p class="err" id="err" role="alert"></p>${foot('התחבר')}`;
+  if (d.s === 'backup') return `<h2>גיבוי ושחזור</h2><p>${Store.cloud?.linked() ? 'הנתונים שמורים במאגר המשותף, וגם עותק במכשיר הזה.' : 'הנתונים שמורים רק במכשיר הזה.'} שמור קובץ גיבוי מדי פעם, למשל אחרי כל ערב.</p>
     <div class="row"><button type="button" class="gold big wide" data-a="saveBackup">שמור קובץ גיבוי</button></div>
     <label for="bfile">שחזור מקובץ</label><input id="bfile" type="file" accept=".json,application/json"><p class="dim">השחזור מוסיף ערבים ושחקנים חסרים ולא מוחק דבר.</p><p class="err" id="err" role="alert"></p><div class="row"><button type="button" class="big" data-a="back">סגור</button></div>`;
   if (d.s === 'people') return `<h2 tabindex="-1" autofocus>רשימת השחקנים</h2><p class="dim">השמות שמוצעים בכל ערב. הסרה מכאן לא משנה ערבים קודמים.</p>
@@ -318,6 +321,13 @@ const submit = {
     Store.create(id, { name: f.name.trim() || 'ערב פוקר', date: f.date || today(), seats, buyin: buyin.value, status: 'live', createdAt: now, updatedAt: now, players, tx, events: {}, cash: {} });
     stack = []; location.hash = 'table-' + id; drawSheet(); toast('הערב נפתח');
   },
+  async cloud(d, f) {
+    if (!f.code) return fail('צריך קוד', '#code');
+    const b = $('#sheet .gold'); if (b.disabled) return; b.disabled = true; b.textContent = 'מתחבר…';
+    try { await Store.join(f.code); stack = []; drawSheet(); toast('הטלפון מחובר לקבוצה'); }
+    catch (e) { const el = $('#code'); if (!el) return; b.disabled = false; b.textContent = 'התחבר';
+      fail(e.code !== 'auth' ? 'אין חיבור לאינטרנט. נסה שוב' : /TOO_MANY/.test(e.reason) ? 'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות' : /PASSWORD|CREDENTIAL|EMAIL_NOT_FOUND/.test(e.reason) ? 'הקוד לא נכון' : 'המאגר עוד לא הוגדר נכון (' + e.reason.slice(0, 60) + ')', '#code'); }
+  },
   people(d, f) {
     const all = namesIn(f.other), fresh = all.filter(x => !people().some(p => p.name === x));
     if (!fresh.length) return fail(all.length ? 'השמות כבר ברשימה' : 'צריך שם', '#other');
@@ -388,6 +398,7 @@ const acts = {
   open(d) { open({ s: d.s, ...(d.p && { p: d.p }), ...(d.id && { id: d.id }), ...(d.i && { i: Number(d.i) }) }); },
   back, undo() { const f = undoFn; undoFn = null; try { $('#toast').hidePopover(); } catch {} f && f(); },
   bust(d) { cashOut(d.p, 0); },
+  leaveCloud() { if (Store.pending) return toast('יש שינויים שעוד לא נשלחו. התחבר לאינטרנט ונסה שוב', 1); stack = []; Store.leave(); drawSheet(); toast('הטלפון נותק. עותק של הנתונים נשאר כאן'); },
   leave() { stack = []; drawSheet(); },
   copyStats() { const s = playerStats(statNights()); copy([`*דירוג הפוקר שלנו${year ? ' ' + year : ''}*`, played(s.count), '', ...s.players.map((p, i) => `${i + 1}. ${p.name}: *${plain(p.net, 1)}* (${played(p.games.length)})`)].join('\n')); },
   quick(d) { addTx(d.p, Number(d.v)); },
@@ -454,7 +465,7 @@ function demo() {
 function draw() {
   const n = route.id && night(), main = $('#main');
   if (route.id && !n && Store.ready) { stack = []; drawSheet(); }
-  $('#sync').textContent = Store.readOnly ? 'צפייה בלבד' : { connecting: 'מתחבר…', offline: 'אין חיבור', local: Store.localOk === false ? 'לא נשמר בדפדפן הזה' : 'במכשיר בלבד', cloud: Store.pending ? 'שומר…' : 'נשמר' }[Store.status] || '';
+  $('#sync').textContent = Store.readOnly ? 'צפייה בלבד' : { connecting: 'מתחבר…', offline: 'אין חיבור', local: Store.localOk === false ? 'לא נשמר בדפדפן הזה' : 'במכשיר בלבד', signin: 'צריך קוד קבוצה', cloud: Store.pending ? 'שומר…' : Store.hosted ? 'נשמר' : 'משותף, נשמר' }[Store.status] || '';
   into($('#tabs'), n ? `<a href="#table-${n.id}" ${route.v === 'table' ? 'aria-current="page"' : ''}>שולחן</a><a href="#summary-${n.id}" ${route.v === 'summary' ? 'aria-current="page"' : ''}>התחשבנות</a>` : `<a href="#home" ${route.v === 'home' ? 'aria-current="page"' : ''}>ערבים</a><a href="#stats" ${route.v === 'stats' ? 'aria-current="page"' : ''}>סטטיסטיקה</a>`);
   const html = !Store.ready && !(route.id && n) ? '<p class="wait">טוען את הערבים…</p>' : route.v === 'home' ? home() : route.v === 'stats' ? stats()
     : !n ? '<section class="page"><h1>הערב לא נמצא</h1><p>ייתכן שנמחק במכשיר אחר.</p><a class="btn gold" href="#home">לכל הערבים</a></section>'

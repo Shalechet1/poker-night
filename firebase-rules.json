@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "nights": {
+      ".read": "auth != null && auth.token.email === 'group@example.com'",
+      "$id": {
+        ".write": "auth != null && auth.token.email === 'group@example.com'",
+        ".validate": "newData.hasChildren(['name', 'seats', 'createdAt'])"
+      }
+    },
+    "people": {
+      ".read": "auth != null && auth.token.email === 'group@example.com'",
+      "$id": {
+        ".write": "auth != null && auth.token.email === 'group@example.com'",
+        ".validate": "newData.hasChildren(['name'])"
+      }
+    }
+  }
+}
