@@ -219,7 +219,7 @@ function sheetHtml(d) {
     ? `<h2 tabindex="-1" autofocus>הקבוצה</h2><p>כל ערב, שחקן וסטטיסטיקה כאן משותפים לכל מי שמחובר. הערבים הפרטיים שלך נשמרים בנפרד במכשיר הזה.</p>
       ${k ? `<div class="row"><button type="button" class="gold big wide" data-a="askCopy">העתק ${k === 1 ? 'ערב פרטי אחד' : k + ' ערבים פרטיים'} לקבוצה</button></div>` : ''}
       <div class="row"><button type="button" class="big" data-a="back">סגור</button><button type="button" class="big" data-a="leaveCloud">התנתק מהקבוצה</button></div>`
-    : `<h2>התחבר לקבוצה</h2><p>${Store.inGroup() ? 'קוד הקבוצה הוחלף. הזן את החדש כדי להמשיך.' : 'תראה את הערבים והסטטיסטיקה של הקבוצה. מה ששמור במכשיר הזה נשאר פרטי ולא עובר לקבוצה.'}</p><label for="code">קוד הקבוצה</label><input id="code" name="code" type="password" dir="ltr" autocomplete="current-password" autofocus><p class="err" id="err" role="alert"></p>${foot('התחבר')}`; }
+    : `<h2>התחבר לקבוצה</h2><p>${Store.inGroup() ? 'קוד הקבוצה הוחלף. הזן את החדש כדי להמשיך.' : 'צריך רק את הקוד, בלי מייל ובלי הרשמה. תראה את הערבים והסטטיסטיקה של הקבוצה. מה ששמור במכשיר הזה נשאר פרטי ולא עובר לקבוצה.'}</p><label for="code">קוד הקבוצה</label><input id="code" name="code" type="text" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" autofocus><p class="err" id="err" role="alert"></p>${foot('התחבר')}`; }
   if (d.s === 'backup') return `<h2>גיבוי ושחזור</h2><p>${Store.inGroup() ? 'הקובץ יכיל את הנתונים של הקבוצה. שחזור יוסיף ערבים לקבוצה, אצל כולם.' : 'הנתונים שמורים רק במכשיר הזה.'} שמור קובץ גיבוי מדי פעם, למשל אחרי כל ערב.</p>
     <div class="row"><button type="button" class="gold big wide" data-a="saveBackup">שמור קובץ גיבוי</button></div>
     <label for="bfile">שחזור מקובץ</label><input id="bfile" type="file" accept=".json,application/json"><p class="dim">השחזור מוסיף ערבים ושחקנים חסרים ולא מוחק דבר.</p><p class="err" id="err" role="alert"></p><div class="row"><button type="button" class="big" data-a="back">סגור</button></div>`;
@@ -328,9 +328,9 @@ const submit = {
     stack = []; location.hash = 'table-' + id; drawSheet(); toast('הערב נפתח');
   },
   async cloud(d, f) {
-    if (!f.code) return fail('צריך קוד', '#code');
+    if (!f.code?.trim()) return fail('צריך קוד', '#code');
     const b = $('#sheet .gold'); if (b.disabled) return; b.disabled = true; b.textContent = 'מתחבר…';
-    try { await Store.join(f.code); stack = []; drawSheet(); location.hash = 'home'; toast('התחברת לקבוצה'); }
+    try { await Store.join(f.code.trim()); stack = []; drawSheet(); location.hash = 'home'; toast('התחברת לקבוצה'); }
     catch (e) { const el = $('#code'); if (!el) return; b.disabled = false; b.textContent = 'התחבר';
       fail(e.code !== 'auth' ? 'אין חיבור לאינטרנט. נסה שוב' : /TOO_MANY/.test(e.reason) ? 'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות' : /PASSWORD|CREDENTIAL|EMAIL_NOT_FOUND/.test(e.reason) ? 'הקוד לא נכון' : 'המאגר עוד לא הוגדר נכון (' + e.reason.slice(0, 60) + ')', '#code'); }
   },

@@ -27,11 +27,12 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { if (await f()
   const mk = (p, id, name, x = 1) => p.evaluate(([id, name, x]) => Store.create(id, { name, date: '2026-01-0' + x, seats: 8, buyin: 10000, status: 'live', createdAt: x, updatedAt: x, players: { a: { name: 'אלף', seat: 1, at: 1 } }, tx: {}, events: {}, cash: {} }), [id, name, x]);
   const a = await phone(), c = await phone();
   await mk(a, 'n1', 'של הראשון'); await a.evaluate(() => { savePerson('אלף'); savePerson('בית'); }); await mk(c, 'n2', 'של השני', 2); await c.evaluate(() => { savePerson('אלף'); savePerson('גימל'); });
+  await a.getByRole('button', { name: 'התחבר לקבוצה' }).click(); A.equal(await a.locator('#sheet input').count(), 1); A.equal(await a.locator('#sheet input[type=password], #sheet input[type=email]').count(), 0); if (process.argv[2]) await a.screenshot({ path: process.argv[2] + '/g0.png' }); await a.evaluate(() => { stack = []; drawSheet(); });
   await join(a, 'nope'); await a.waitForSelector('text=הקוד לא נכון'); A.deepEqual(tree.nights, {}); await a.fill('#code', code); await a.getByRole('button', { name: 'התחבר', exact: true }).click();
   // two separate spaces: joining uploads nothing and shows only the group's data
   const names = p => p.evaluate(() => nights().map(n => n.name).sort()), copyOwn = async p => { await p.getByRole('button', { name: 'ניהול' }).click(); await p.getByRole('button', { name: 'העתק ערב פרטי אחד לקבוצה' }).click(); await p.getByRole('button', { name: 'העתק לקבוצה', exact: true }).click(); };
   await until(() => a.evaluate(() => Store.status === 'cloud'), 'joined'); await a.waitForTimeout(700); A.deepEqual(tree, { nights: {}, people: {} }); A.deepEqual(await names(a), []);
-  await join(c, code); await until(() => c.evaluate(() => Store.status === 'cloud'), 'joined'); A.deepEqual(await names(c), []);
+  await join(c, ' ' + code + ' '); await until(() => c.evaluate(() => Store.status === 'cloud'), 'joined'); A.deepEqual(await names(c), []);
   // a guest who never joins keeps everything on the device
   const g = await phone(); await mk(g, 'n9', 'של אורח', 3); await g.waitForTimeout(700); A.deepEqual(tree.nights, {}); A.deepEqual(await names(g), ['של אורח']);
   // copying is an explicit choice
