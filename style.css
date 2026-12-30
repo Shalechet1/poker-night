@@ -84,7 +84,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:12px 10
 dialog{border:0;padding:0;color:var(--ink);background:#18211b;width:min(480px,100%);max-width:none;max-height:92dvh;border-radius:20px;overflow:auto;box-shadow:0 20px 60px #000}
 dialog::backdrop{background:#000b}dialog form{padding:22px 20px 24px}
 .amount{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;font-size:26px}.amount input{font-size:28px;min-height:64px;font-weight:800}
-.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}.quick button{min-height:64px;font-size:19px;font-weight:800;padding:4px;color:#5fd8f0}
+.quick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:16px}.quick button{min-height:64px;font-size:19px;font-weight:800;padding:4px;color:#5fd8f0}
 .amount button{font-size:17px}summary{padding:14px 0;cursor:pointer;color:var(--dim);font-weight:600}
 .who{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.who label{margin:0;position:relative}.who input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
 .who span{display:grid;place-items:center;min-height:46px;padding:6px 16px;border-radius:10px;background:#243028;font-size:17px}.who :checked+span{background:var(--gold);color:#1a1406}.who :focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
@@ -117,3 +117,4 @@ html:has(dialog[open]){overflow:hidden}
 .rank .even,.even{color:var(--dim)}.stats.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px}.stats.grid dd{font-size:19px}
 .log a{color:var(--ink);min-height:44px;display:flex;align-items:center}.log li>b{margin-inline-start:auto}
 .space{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px max(16px,3vw);background:#1b211e;font-size:15px;color:var(--dim)}.space b{color:var(--ink);display:block;font-size:16px}.space button{flex:none}.space.group{background:#0f4a2e;color:#cfe9da}.space.group button{background:#0a3521}
+.moves+h3,h2+h3{margin-top:16px}

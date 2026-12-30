@@ -32,7 +32,7 @@ const out = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'index
   for (const [n, v] of [['יוסי', '40'], ['דנה', '120']]) { await tap(n); await ok('Cash-out'); await p.fill('#amt', v); await ok('סיים לשחק'); }
   A.equal(await p.locator('.seat.out').count(), 2); A.equal(await p.locator('.card.out').count(), 2);
   await tap('דנה'); await ok('חזר למשחק'); A.equal((await S()).rows.find(r => r.name === 'דנה').cash, 12000);
-  await tap('דנה'); await p.locator('.quick button').nth(1).click();
+  await tap('דנה'); A.deepEqual(await p.locator('.quick button').allTextContents(), ['+100', '+150', '+200', '+250', '+300']); await p.locator('.quick button').first().click();
   // move: swap, then to a free seat
   await btn('שנה סדר ישיבה').click(); await p.locator('.seat', { hasText: 'נועה' }).click(); await p.locator('.seat', { hasText: 'יוסי' }).click();
   await p.locator('.seat', { hasText: 'נועה' }).click(); await p.getByLabel('מקום 6 פנוי').click(); await btn('סיום שינוי הסדר').click();
@@ -72,10 +72,17 @@ const out = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'index
     await r.setInputFiles('#bfile', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backup) }); await r.waitForSelector('.nights'); A.equal(await r.evaluate(() => people().length), 6); A.equal(await r.locator('.nights li').count(), 1);
     await r.evaluate(() => navigator.serviceWorker.ready); await r.waitForFunction(async () => !!(await caches.match('app.js'))); await r.reload(); await new Promise(d => { srv.close(d); srv.closeAllConnections(); });
     await r.reload(); await r.waitForSelector('.nights li'); await c3.close(); }
-  // finish without chips: one tap, undoable
+  // finish without chips: two taps, undoable
   await p.locator('.nights a').click(); await p.waitForSelector('.cash'); 
-  await p.evaluate(() => demo()); await p.waitForSelector('.card'); await tap('אורי'); await ok('סיים בלי צ׳יפים'); { const r = (await S()).rows.find(x => x.name === 'אורי'); A.ok(r.finished); A.equal(r.cash, 0); A.equal(r.net, -35000); }
+  await p.evaluate(() => demo()); await p.waitForSelector('.card'); await tap('אורי'); await ok('סיים בלי צ׳יפים'); await ok('סיים לשחק'); { const r = (await S()).rows.find(x => x.name === 'אורי'); A.ok(r.finished); A.equal(r.cash, 0); A.equal(r.net, -35000); }
   await btn('ביטול הפעולה').click(); { const r = (await S()).rows.find(x => x.name === 'אורי'); A.ok(!r.finished); A.equal(r.cash, null); }
+  // a loser leaves part of the debt in cash: refused beyond the debt, kept through undo, and the summary says who gets it
+  await p.evaluate(() => { const c = Store.all()[route.id]; patch({ players: { d2: { removed: true }, d3: { removed: true } } }); });
+  await tap('אורי'); await ok('סיים בלי צ׳יפים'); await p.fill('#left', '400'); await ok('סיים לשחק'); A.match(await p.textContent('#err'), /אי אפשר להשאיר/); await p.fill('#left', '200'); await shot('11-bust'); await ok('סיים לשחק');
+  await btn('ביטול הפעולה').click(); A.equal((await S()).rows.find(x => x.name === 'אורי').left, 0); await tap('אורי'); await ok('סיים בלי צ׳יפים'); await p.fill('#left', '200'); await ok('סיים לשחק'); await tap('אורי'); await p.waitForSelector('text=במזומן'); await ok('סגור');
+  await tap('מיכל'); await ok('Cash-out'); await p.fill('#amt', '150'); await p.fill('#left', '10'); await ok('סיים לשחק'); A.match(await p.textContent('#err'), /לא בהפסד/); await p.fill('#left', ''); await ok('סיים לשחק'); await tap('נועה'); await ok('Cash-out'); await p.fill('#amt', '400'); await ok('סיים לשחק');
+  await p.click('#tabs a:last-child'); await p.waitForSelector('.notes'); A.match(await p.textContent('.notes'), /המזומן של אורי הולך ל־נועה.*200/); A.equal(await p.locator('.moves:not(.notes) li').count(), 2); await shot('12-left', 1);
+  { const x = (await p.evaluate(() => summaryText(night()))).replace(/[\u2066-\u2069]/g, ""); A.match(x, /200 ₪ של אורי הולכים ל־נועה/); A.match(x, /אורי מעביר 100 ₪ ל־נועה/); A.match(x, /סך כל ההעברות: 150 ₪ \(2\)/); }
   // demo data and wide screens
   await p.evaluate(() => demo()); await p.waitForSelector('.card'); { const d = await S(); A.equal(d.buyIn, 90000); A.deepEqual(d.rows.map(r => r.finished), [false, true, false, false, false]); A.equal(d.stale.length, 1); }
   await p.setViewportSize({ width: 1280, height: 860 }); await shot('9-desktop'); await p.setViewportSize({ width: 720, height: 860 }); await shot('10-pane');

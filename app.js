@@ -158,24 +158,25 @@ function summary(n, s) {
   else if (s.gap) verdict = ['bad', `פער של ${money(Math.abs(s.gap))} בקופה`, `נכנסו ${money(s.buyIn)} ויצאו ${money(s.cashOut)}. ${s.gap > 0 ? 'יצא יותר כסף ממה שנכנס: אולי חסרה קנייה או טעינה, או שנספרו ז׳יטונים מיותרים.' : 'יצא פחות כסף ממה שנכנס: אולי ספירת ז׳יטונים חסרה, או שנרשמה טעינה מיותרת.'}${s.gapApproved ? ' <b>הפער אושר על ידי המארגן.</b>' : ''}`];
   else if (s.stale.length) verdict = ['wait', 'הקופה מאוזנת, אבל יש Cash-out לבדיקה', 'הסכומים המסומנים הוזנו לפני שהשחקן חזר למשחק.'];
   else verdict = ['good', 'הקופה מאוזנת', `נכנסו ויצאו ${money(s.buyIn)}.`];
-  const transfers = s.settled ? settle(s.rows) : [], real = transfers.filter(t => t.from && t.to), open = transfers.filter(t => !t.from || !t.to);
+  const split = splitCash(s.settled ? settle(s.rows) : [], s.settled ? s.rows : []), transfers = split.moves, real = transfers.filter(t => t.from && t.to), open = transfers.filter(t => !t.from || !t.to);
   return `<section class="page"><div class="head"><h1>${closed ? 'סיכום הערב' : 'סיום הערב'}</h1><span class="dim">${dateText(n.date)}</span></div>
     <div class="verdict ${verdict[0]}" role="status"><h2>${verdict[1]}</h2><p>${verdict[2]}</p>
       ${s.suspects.length ? `<h3>כדאי לבדוק</h3><ul>${s.suspects.map(x => `<li><button class="link" data-a="open" data-s="player" data-p="${x.p}">${esc(x.text)}</button></li>`).join('')}</ul>` : ''}</div>
     <div class="cols"><div>
     <h2>כמה ז׳יטונים נשארו לכל אחד?</h2><p class="dim">שווי הז׳יטונים בסיום, בשקלים. כולל מי שעזב מוקדם.</p>
     <div class="cash">${s.rows.map(r => `<div data-k="${r.id}" class="${r.finished ? 'out' : ''} ${r.cash === null ? 'miss' : ''}">
-      <label for="c-${r.id}"><b>${esc(r.name)}</b><small>${r.finished ? `סיים ב־${clock(r.finishedAt)}, ` : ''}השקיע ${money(r.total)}</small></label>
+      <label for="c-${r.id}"><b>${esc(r.name)}</b><small>${r.finished ? `סיים ב־${clock(r.finishedAt)}, ` : ''}השקיע ${money(r.total)}</small>${r.left ? `<small>השאיר ${money(r.left)} במזומן</small>` : ''}</label>
       <input id="c-${r.id}" data-cash="${r.id}" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="חסר" value="${val(r.cash)}" ${Store.readOnly ? 'disabled' : ''} ${cashErr[r.id] ? 'aria-invalid="true"' : ''}>
       ${r.cash === null && !cashErr[r.id] ? `<button data-a="zero" data-p="${r.id}" ${W()}>יצא עם 0</button>` : ''}
+      ${r.finished && (r.net < 0 || r.left) && !cashErr[r.id] ? `<button class="link" data-a="open" data-s="cash" data-p="${r.id}" ${W()}>${r.left ? 'תקן מזומן' : 'השאיר מזומן?'}</button>` : ''}
       ${cashErr[r.id] ? `<em>${esc(cashErr[r.id])}</em>` : r.stale ? `<em>הוזן לפני שחזר למשחק. עדכן את הסכום או <button class="link" data-a="confirmCash" data-p="${r.id}">אשר שהוא נכון</button></em>` : ''}</div>`).join('')}</div>
     </div><div>
     <h2>מי מעביר למי</h2>
     ${!s.settled ? `<p class="dim">${s.missing.length ? 'ההעברות יופיעו כשכל הסכומים יוזנו.' : s.stale.length ? 'ההעברות יופיעו אחרי בדיקת הסכומים המסומנים.' : 'ההעברות יופיעו כשהפער ייסגר, או אם תאשר אותו במפורש.'}</p>`
-      : `${real.length ? `<ol class="moves">${real.map(t => `<li><span><b>${esc(name(t.from))}</b> מעביר ${esc(to(name(t.to))).replace(/^(ל־)(.*)$/, '$1<b>$2</b>')}</span>${money(t.amount)}</li>`).join('')}</ol>
-        <p class="sum">${real.length === 1 ? 'העברה אחת' : real.length + ' העברות'}, סך הכול ${money(real.reduce((a, t) => a + t.amount, 0))}</p>` : '<p>אין צורך בהעברות.</p>'}
+      : `${split.cash.length || split.back.length ? `<h3>המזומן שנשאר</h3><ol class="moves notes">${split.cash.map(t => `<li><span>${t.to ? `המזומן של <b>${esc(name(t.from))}</b> הולך ${esc(to(name(t.to))).replace(/^(ל־)(.*)$/, '$1<b>$2</b>')}` : `המזומן של <b>${esc(name(t.from))}</b> עוד לא שויך לאף אחד`}</span>${money(t.amount)}</li>`).join('')}${split.back.map(t => `<li><span>עודף להחזיר ${esc(to(name(t.id))).replace(/^(ל־)(.*)$/, '$1<b>$2</b>')}</span>${money(t.amount)}</li>`).join('')}</ol>${real.length ? '<h3>מה שנשאר להעביר</h3>' : ''}` : ''}${real.length ? `<ol class="moves">${real.map(t => `<li><span><b>${esc(name(t.from))}</b> מעביר ${esc(to(name(t.to))).replace(/^(ל־)(.*)$/, '$1<b>$2</b>')}</span>${money(t.amount)}</li>`).join('')}</ol>
+        <p class="sum">${real.length === 1 ? 'העברה אחת' : real.length + ' העברות'}, סך הכול ${money(real.reduce((a, t) => a + t.amount, 0))}</p>` : `<p>${split.cash.length ? 'המזומן כיסה הכול, אין צורך בהעברות נוספות.' : 'אין צורך בהעברות.'}</p>`}
         ${open.length ? `<div class="verdict bad"><h3>הפער לא חולק בין השחקנים</h3><p>${open.map(t => t.from ? `${esc(name(t.from))} עדיין צריך לשלם ${money(t.amount)}, ואין למי.` : `${esc(to(name(t.to)))} עדיין חסרים ${money(t.amount)}, ואין ממי.`).join('<br>')} החליטו יחד מי סופג את ההפרש.</p></div>` : ''}`}
-    <div class="row"><button class="${s.settled ? 'gold' : ''} big" data-a="copy">העתק סיכום לוואטסאפ</button><button class="big" data-a="copyMoves" ${real.length ? '' : 'hidden'}>העתק רק העברות</button></div>
+    <div class="row"><button class="${s.settled ? 'gold' : ''} big" data-a="copy">העתק סיכום לוואטסאפ</button><button class="big" data-a="copyMoves" ${real.length || split.cash.length ? '' : 'hidden'}>העתק רק העברות</button></div>
     </div></div>
     <h2>רווח והפסד</h2>
     <div class="scroll"><table><thead><tr><th>שחקן<th>ראשונית<th>טעינות<th>סך השקעה<th>Cash-out<th>נטו</tr></thead><tbody>
@@ -188,7 +189,7 @@ function summary(n, s) {
 
 /* ---------- dialogs ---------- */
 const amountField = (id, label, value, req) => `<label for="${id}">${label}</label><div class="amount"><input id="${id}" name="amount" inputmode="decimal" dir="ltr" autocomplete="off" value="${value}" ${req ? 'required' : ''} autofocus><span>₪</span></div><p class="err" id="err" role="alert"></p>`;
-const QUICK = [5000, 10000, 20000, 50000];
+const QUICK = [10000, 15000, 20000, 25000, 30000];
 const foot = (ok, cls = 'gold') => `<div class="row"><button class="${cls} big">${ok}</button><button type="button" class="big" data-a="back">ביטול</button></div>`;
 const seatOptions = (n, s, cur) => `<option value="0">ללא מקום</option>` + Array.from({ length: n.seats }, (_, i) => i + 1).filter(i => i === cur || !s.rows.some(r => r.seat === i)).map(i => `<option value="${i}" ${i === cur ? 'selected' : ''}>מקום ${i}</option>`).join('');
 const seatCount = v => `<label for="seats">מספר מקומות בשולחן</label><select id="seats" name="seats">${Array.from({ length: 13 }, (_, i) => i + 2).map(i => `<option ${i === v ? 'selected' : ''}>${i}</option>`).join('')}</select>`;
@@ -244,18 +245,21 @@ function sheetHtml(d) {
     <div class="row"><button type="button" class="gold big" data-a="back">חזור להזנה</button><button class="big">כולם סיימו עם 0</button></div>`;
   if (!r) return '';
   if (d.s === 'act') return `<div class="head"><h2>${esc(r.name)}</h2><span>השקיע ${money(r.total)}</span></div>
-    ${r.finished ? `<p>${r.cash === null ? 'סיים לשחק, חסר Cash-out.' : `יצא עם ${money(r.cash)}, ${r.net ? (r.net > 0 ? 'רווח' : 'הפסד') + ' של ' + money(Math.abs(r.net)) : 'מאוזן'}.`}</p><div class="row"><button type="button" class="gold big" data-a="open" data-s="cash" data-p="${r.id}">${r.cash === null ? 'הזן' : 'תקן'} Cash-out</button><button type="button" class="big" data-a="return" data-p="${r.id}">חזר למשחק</button></div>`
-    : `<div class="quick" aria-label="הוספה מהירה">${QUICK.map(v => `<button type="button" data-a="quick" data-p="${r.id}" data-v="${v}">${money(v, 1)}</button>`).join('')}</div>
+    ${r.finished ? `<p>${r.cash === null ? 'סיים לשחק, חסר Cash-out.' : `יצא עם ${money(r.cash)}, ${r.net ? (r.net > 0 ? 'רווח' : 'הפסד') + ' של ' + money(Math.abs(r.net)) : 'מאוזן'}.${r.left ? ` השאיר ${money(r.left)} במזומן.` : ''}`}</p><div class="row"><button type="button" class="gold big" data-a="open" data-s="cash" data-p="${r.id}">${r.cash === null ? 'הזן' : 'תקן'} Cash-out</button><button type="button" class="big" data-a="return" data-p="${r.id}">חזר למשחק</button></div>`
+    : `<div class="quick" aria-label="הוספה מהירה">${QUICK.map(v => `<button type="button" data-a="quick" data-p="${r.id}" data-v="${v}" aria-label="הוסף ${plain(v)}"><bdi dir="ltr">+${val(v)}</bdi></button>`).join('')}</div>
       <label for="amt">${r.hasInitial ? 'טעינה בסכום אחר' : 'נכנס עם סכום אחר'}</label><div class="amount"><input id="amt" name="amount" inputmode="decimal" dir="ltr" autocomplete="off"><button class="gold big">${r.hasInitial ? 'הוסף טעינה' : 'הוסף כניסה'}</button></div><p class="err" id="err" role="alert"></p>
-      <div class="pair"><button type="button" class="big" data-a="open" data-s="cash" data-p="${r.id}">Cash-out</button><button type="button" class="big" data-a="bust" data-p="${r.id}">סיים בלי צ׳יפים</button></div>`}
+      <div class="pair"><button type="button" class="big" data-a="open" data-s="cash" data-p="${r.id}">Cash-out</button><button type="button" class="big" data-a="open" data-s="cash" data-bust="1" data-p="${r.id}">סיים בלי צ׳יפים</button></div>`}
     <div class="head"><button type="button" class="link" data-a="open" data-s="player" data-p="${r.id}">היסטוריה ותיקונים</button><button type="button" class="quiet" data-a="back">סגור</button></div>`;
-  if (d.s === 'cash') return `<h2>Cash-out: ${esc(r.name)}</h2>${amountField('amt', 'עם כמה יצא?', r.stale ? '' : val(r.cash), 1)}${foot(r.finished ? 'שמור' : 'סיים לשחק')}`;
+  if (d.s === 'cash') { const left = `<label for="left">השאיר מזומן על חשבון ההפסד? (לא חובה)</label><div class="amount"><input id="left" name="left" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="0" value="${r.left ? val(r.left) : ''}"><span>₪</span></div>`;
+    return d.bust ? `<h2 tabindex="-1" autofocus>${esc(r.name)} סיים בלי צ׳יפים</h2><p>הפסד של ${money(r.total)}.</p>${left}<p class="err" id="err" role="alert"></p>${foot('סיים לשחק')}`
+      : `<h2>Cash-out: ${esc(r.name)}</h2>${amountField('amt', 'עם כמה יצא?', r.stale ? '' : val(r.cash), 1)}${left}${foot(r.finished ? 'שמור' : 'סיים לשחק')}`; }
   if (d.s === 'tx') { const t = r.tx.find(x => x.id === d.id); if (!t) return '';
     return `<h2>${t.type === 'initial' ? 'קנייה ראשונית' : 'טעינה'} של ${esc(r.name)}</h2><p>נרשמה ב־${clock(t.at)}.</p>${amountField('amt', 'סכום', val(t.amount), 1)}${foot('שמור')}<button type="button" class="link loss" data-a="void" data-id="${t.id}">בטל את ה${t.type === 'initial' ? 'קנייה' : 'טעינה'}</button>`; }
   if (d.s === 'player') {
     const log = [...r.tx.map(t => ({ at: t.at, html: `<span class="${t.void ? 'void' : ''}">${t.type === 'initial' ? 'קנייה ראשונית' : 'טעינה'} ${money(t.amount)}</span>${t.void ? '<small>בוטלה</small>' : t.editedAt ? `<small>נערכה ב־${clock(t.editedAt)}</small>` : ''}
         ${Store.readOnly ? '' : t.void ? `<button type="button" data-a="unvoid" data-id="${t.id}">שחזר</button>` : `<button type="button" data-a="open" data-s="tx" data-id="${t.id}" data-p="${r.id}">ערוך</button>`}` })),
       ...r.events.map(e => ({ at: e.at, html: e.type === 'finish' ? `<span>סיים לשחק${Number.isInteger(e.cash) ? ` עם ${money(e.cash)}` : ''}</span>` : '<span>חזר למשחק</span>' })),
+      ...(r.left ? [{ at: night().left[r.id].at, html: `<span>השאיר ${money(r.left)} במזומן</span>` }] : []),
       ...(r.cash !== null && r.events.filter(e => e.type === 'finish').pop()?.cash !== r.cash ? [{ at: r.cashAt, html: `<span>Cash-out ${money(r.cash)}</span>` }] : [])].sort((a, b) => a.at - b.at);
     return `<div class="head"><h2>${esc(r.name)}</h2>${status(r)}</div>
       <dl class="stats"><div><dt>סך ההשקעה</dt><dd>${money(r.total)}</dd></div><div><dt>Cash-out</dt><dd>${r.cash === null ? 'חסר' : money(r.cash)}</dd></div><div><dt>נטו</dt><dd class="${r.net === null ? '' : tone(r.net)}">${r.net === null ? '' : money(r.net, 1)}</dd></div></dl>
@@ -301,10 +305,10 @@ function addTx(p, amount) {
   toast(`${night().players[p].name}: ${type === 'rebuy' ? 'טעינה' : 'כניסה'} של ${plain(amount)}`, 0, () => patch({ tx: { [id]: { void: true } } }));
 }
 const setCash = (p, amount) => patch({ cash: { [p]: { amount, at: Date.now() } } });
-function cashOut(p, amount) {
-  const n = night(), r = summarize(n).rows.find(x => x.id === p), at = Date.now(), e = uid(), old = n.cash?.[p], ends = !r.finished;
-  stack = []; patch({ cash: { [p]: { amount, at } }, ...(ends && { events: { [e]: { p, type: 'finish', at, cash: amount } } }) }); drawSheet();
-  toast(amount ? `${r.name} יצא עם ${plain(amount)}` : `${r.name} סיים בלי צ׳יפים`, 0, () => patch({ cash: { [p]: old || { amount: null, at } }, ...(ends && { events: { [e]: { removed: true } } }) }));
+function cashOut(p, amount, left = 0) {
+  const n = night(), r = summarize(n).rows.find(x => x.id === p), at = Date.now(), e = uid(), old = n.cash?.[p], had = r.left, ends = !r.finished;
+  stack = []; patch({ cash: { [p]: { amount, at } }, ...(left !== had && { left: { [p]: { amount: left, at } } }), ...(ends && { events: { [e]: { p, type: 'finish', at, cash: amount } } }) }); drawSheet();
+  toast((amount ? `${r.name} יצא עם ${plain(amount)}` : `${r.name} סיים בלי צ׳יפים`) + (left ? `, והשאיר ${plain(left)} במזומן` : ''), 0, () => patch({ cash: { [p]: old || { amount: null, at } }, ...(left !== had && { left: { [p]: { amount: had, at } } }), ...(ends && { events: { [e]: { removed: true } } }) }));
 }
 function nameError(n, name, self) { return !name ? 'צריך שם' : summarize(n).rows.some(r => r.id !== self && r.name === name) ? 'כבר יש שחקן בשם הזה. הוסף אות או כינוי' : ''; }
 function doClose(extra) { patch({ status: 'closed', closedAt: Date.now(), ...extra }); toast(night().demo ? 'הערב נסגר. ערב לדוגמה לא נכנס לסטטיסטיקה' : 'הערב נסגר ונכנס לסטטיסטיקה'); }
@@ -362,8 +366,11 @@ const submit = {
     back(); toast('הסכום עודכן');
   },
   cash(d, f) {
-    const a = parseMoney(f.amount); if (a.error || a.empty) return fail(a.error || 'צריך סכום. אם יצא בלי כלום, הזן 0', '#amt');
-    cashOut(d.p, a.value);
+    const a = parseMoney(d.bust ? '0' : f.amount); if (a.error || a.empty) return fail(a.error || 'צריך סכום. אם יצא בלי כלום, הזן 0', '#amt');
+    const c = parseMoney(f.left || '0'), owes = summarize(night()).rows.find(x => x.id === d.p).total - a.value;
+    if (c.error) return fail(c.error, '#left');
+    if (c.value > Math.max(0, owes)) return fail(owes > 0 ? `ההפסד הוא ${plain(owes)}, אי אפשר להשאיר יותר מזה` : 'השחקן לא בהפסד, אז אין מזומן להשאיר', '#left');
+    cashOut(d.p, a.value, c.value);
   },
   player(d, f) {
     const name = f.name.trim(), e = nameError(night(), name, d.p); if (e) return fail(e, '#rname');
@@ -380,15 +387,21 @@ function summaryText(n, movesOnly) {
   if (!movesOnly) {
     L.push('*רווח והפסד*');
     [...s.rows].sort((a, b) => (b.net ?? -Infinity) - (a.net ?? -Infinity)).forEach(r =>
-      L.push(`${r.net === null ? '⚪' : r.net > 0 ? '🟢' : r.net < 0 ? '🔴' : '⚪'} ${r.name}: ${r.net === null ? 'חסר Cash-out' : `*${plain(r.net, 1)}*`} (נכנס ${plain(r.total)}${r.cash === null ? '' : `, יצא ${plain(r.cash)}`})`));
+      L.push(`${r.net === null ? '⚪' : r.net > 0 ? '🟢' : r.net < 0 ? '🔴' : '⚪'} ${r.name}: ${r.net === null ? 'חסר Cash-out' : `*${plain(r.net, 1)}*`} (נכנס ${plain(r.total)}${r.cash === null ? '' : `, יצא ${plain(r.cash)}`}${r.left ? `, השאיר ${plain(r.left)} במזומן` : ''})`));
     L.push('');
   }
   if (s.complete && s.gap) L.push(`⚠️ פער בקופה: ${plain(Math.abs(s.gap))} ${s.gap > 0 ? 'יצאו מעבר למה שנכנס' : 'חסרים'}`, '');
   if (s.settled) {
-    const t = settle(s.rows), real = t.filter(x => x.from && x.to);
+    const { cash, back, moves: t } = splitCash(settle(s.rows), s.rows), real = t.filter(x => x.from && x.to);
+    if (cash.length || back.length) {
+      L.push('*המזומן שנשאר*');
+      cash.forEach(x => L.push(x.to ? `${plain(x.amount)} של ${name(x.from)} הולכים ${to(name(x.to))}` : `${plain(x.amount)} של ${name(x.from)} עוד לא שויכו לאף אחד`));
+      back.forEach(x => L.push(`${plain(x.amount)} עודף, להחזיר ${to(name(x.id))}`));
+      L.push('');
+    }
     L.push('*העברות*');
     real.forEach(x => L.push(`${name(x.from)} מעביר ${plain(x.amount)} ${to(name(x.to))}`));
-    if (!real.length) L.push('אין צורך בהעברות');
+    if (!real.length) L.push(cash.length ? 'המזומן כיסה הכול' : 'אין צורך בהעברות');
     t.filter(x => !x.from || !x.to).forEach(x => L.push(x.from ? `לא מכוסה: ${name(x.from)} צריך לשלם עוד ${plain(x.amount)}` : `לא מכוסה: ${to(name(x.to))} חסרים ${plain(x.amount)}`));
     if (real.length) L.push('', `סך כל ההעברות: ${plain(real.reduce((a, x) => a + x.amount, 0))} (${real.length})`);
   }
@@ -401,9 +414,8 @@ async function copy(text) {
 }
 
 const acts = {
-  open(d) { open({ s: d.s, ...(d.p && { p: d.p }), ...(d.id && { id: d.id }), ...(d.i && { i: Number(d.i) }) }); },
+  open(d) { open({ s: d.s, ...(d.p && { p: d.p }), ...(d.id && { id: d.id }), ...(d.i && { i: Number(d.i) }), ...(d.bust && { bust: 1 }) }); },
   back, undo() { const f = undoFn; undoFn = null; try { $('#toast').hidePopover(); } catch {} f && f(); },
-  bust(d) { cashOut(d.p, 0); },
   leaveCloud() { if (Store.pending) return toast('יש שינויים שעוד לא נשלחו. התחבר לאינטרנט ונסה שוב', 1); stack = []; Store.leave(); drawSheet(); location.hash = 'home'; toast('התנתקת. מוצגים הערבים של המכשיר הזה'); },
   askCopy() { open({ s: 'confirm', act: 'copyOwn', title: 'להעתיק לקבוצה?', text: 'הערבים והשמות ששמורים במכשיר הזה יופיעו אצל כל חברי הקבוצה וייכנסו לסטטיסטיקה המשותפת.', ok: 'העתק לקבוצה' }); },
   copyOwn() { stack = []; const r = Store.copyToGroup(); toast(r.nights === 1 ? 'ערב אחד הועתק לקבוצה' : `${r.nights} ערבים הועתקו לקבוצה`); },

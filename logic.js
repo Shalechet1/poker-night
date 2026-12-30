@@ -48,6 +48,7 @@ function summarize(night) {
       hasInitial: live.some(t => t.type === 'initial'),
       stale, cashAt: c ? c.at : 0,
       net: cash === null ? null : cash - total,
+      left: Math.max(0, (night.left || {})[p.id]?.amount || 0),   // banknotes left on the table towards the debt
     };
   }).sort((a, b) => (a.seat || 99) - (b.seat || 99) || a.joined - b.joined);
 
@@ -71,6 +72,19 @@ function summarize(night) {
     active: rows.filter(r => !r.finished).length };
 }
 const to = name => 'ל־' + name; // the dash keeps nicknames readable
+
+// Cash a player left behind pays that player's transfers first, a transfer it covers exactly
+// before the largest one. What is beyond the debt goes back to the player and is never dropped.
+function splitCash(transfers, rows) {
+  const moves = transfers.map(t => ({ ...t })), cash = [], back = [];
+  for (const r of rows) {
+    let left = r.left; if (!left) continue;
+    const mine = moves.filter(t => t.from === r.id).sort((a, b) => !a.to - !b.to || (b.amount === left) - (a.amount === left) || b.amount - a.amount);
+    for (const t of mine) { const x = Math.min(left, t.amount); if (!x) break; cash.push({ from: r.id, to: t.to, amount: x }); t.amount -= x; left -= x; }
+    if (left) back.push({ id: r.id, amount: left });
+  }
+  return { cash, back, moves: moves.filter(t => t.amount) };
+}
 
 // Fewest possible transfers. Splitting the balances into the largest number of
 // groups that each sum to zero gives n - groups transfers, which is optimal.
@@ -153,4 +167,4 @@ function merge(base, patch) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { playerStats, to, parseMoney, fmt, summarize, settle, merge };
+if (typeof module !== 'undefined') module.exports = { playerStats, to, parseMoney, fmt, summarize, settle, splitCash, merge };

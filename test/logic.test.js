@@ -1,5 +1,5 @@
 const test = require('node:test'), A = require('node:assert');
-const { parseMoney, fmt, summarize, settle, merge, playerStats } = require('../logic.js');
+const { parseMoney, fmt, summarize, settle, splitCash, merge, playerStats } = require('../logic.js');
 const N = (players, extra) => {
   const n = { status: 'live', players: {}, tx: {}, events: {}, cash: {}, ...extra };
   players.forEach(([id, buys, cash], i) => {
@@ -57,6 +57,17 @@ test('fewest transfers: beats greedy, matches brute force', () => {
   }
   for (const n of [20, 40]) { const v = Array.from({ length: n - 1 }, () => Math.floor(Math.random() * 99999) - 5e4); v.push(-v.reduce((a, b) => a + b, 0));
     const B = v.map((net, i) => ({ id: 'z' + i, net })); const t0 = Date.now(), t = settle(B); zeroes(B, t); A.ok(t.length < n); A.ok(Date.now() - t0 < 1500); }
+});
+test('cash left behind pays the owner\'s transfers, nothing is lost', () => {
+  const rows = [{ id: 'a', left: 20000 }, { id: 'b', left: 5000 }, { id: 'c', left: 0 }], T = [{ from: 'a', to: 'x', amount: 45000 }, { from: 'a', to: 'y', amount: 20000 }, { from: 'b', to: 'x', amount: 3000 }, { from: 'c', to: 'x', amount: 1000 }];
+  const r = splitCash(T, rows); A.deepEqual(r.cash, [{ from: 'a', to: 'y', amount: 20000 }, { from: 'b', to: 'x', amount: 3000 }]); A.deepEqual(r.back, [{ id: 'b', amount: 2000 }]);
+  A.deepEqual(r.moves, [{ from: 'a', to: 'x', amount: 45000 }, { from: 'c', to: 'x', amount: 1000 }]); A.equal(T[1].amount, 20000);
+  for (let k = 0; k < 300; k++) { // every receiver still gets the full amount, cash and transfers together
+    const v = Array.from({ length: 2 + k % 7 }, () => Math.floor(Math.random() * 9e4) - 45000); v.push(-v.reduce((x, y) => x + y, 0));
+    const B = v.map((net, i) => ({ id: 'q' + i, net, left: net < 0 && i % 2 ? Math.floor(Math.random() * -net * 1.2) : 0 })), s = splitCash(settle(B), B);
+    for (const b of B) { const all = [...s.cash, ...s.moves], got = all.filter(t => t.to === b.id).reduce((x, t) => x + t.amount, 0), paid = all.filter(t => t.from === b.id).reduce((x, t) => x + t.amount, 0); A.equal(got - paid, b.net);
+      A.equal([...s.cash.filter(t => t.from === b.id), ...s.back.filter(t => t.id === b.id)].reduce((x, t) => x + t.amount, 0), b.left); }
+  }
 });
 test('merge', () => A.deepEqual(merge({ a: { x: 1 }, b: 1 }, { a: { y: 2 }, b: null }), { a: { x: 1, y: 2 }, b: null }));
 test('lifetime stats: closed settled nights only, by name, never the demo', () => {
