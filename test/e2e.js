@@ -83,6 +83,14 @@ const out = process.argv[2], url = 'file://' + path.join(__dirname, '..', 'index
   await tap('מיכל'); await ok('Cash-out'); await p.fill('#amt', '150'); await p.fill('#left', '10'); await ok('סיים לשחק'); A.match(await p.textContent('#err'), /לא בהפסד/); await p.fill('#left', ''); await ok('סיים לשחק'); await tap('נועה'); await ok('Cash-out'); await p.fill('#amt', '400'); await ok('סיים לשחק');
   await p.click('#tabs a:last-child'); await p.waitForSelector('.notes'); A.match(await p.textContent('.notes'), /המזומן של אורי הולך ל־נועה.*200/); A.equal(await p.locator('.moves:not(.notes) li').count(), 2); await shot('12-left', 1);
   { const x = (await p.evaluate(() => summaryText(night()))).replace(/[\u2066-\u2069]/g, ""); A.match(x, /200 ₪ של אורי הולכים ל־נועה/); A.match(x, /אורי מעביר 100 ₪ ל־נועה/); A.match(x, /סך כל ההעברות: 150 ₪ \(2\)/); }
+  // mid-game, whoever played in a past night is offered even if the saved list is empty; a removed name stays away
+  { const x = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await x.goto(p.url().split('#')[0]);
+    await x.evaluate(() => { const mk = (id, names, status) => Store.create(id, { name: id, date: '2026-01-01', seats: 9, buyin: 10000, status, createdAt: 1, updatedAt: 1, players: Object.fromEntries(names.map((name, i) => ['p' + i, { name, seat: i + 1, at: i }])), tx: {}, events: {}, cash: {} });
+      mk('old', ['וו', 'שביט', 'עדי', 'כספית', 'שרון', "צ'יפי", 'פיין', "ליצ'ו", 'פז', 'אלון', 'חן', 'אביבה', 'רנה'], 'closed'); mk('now', ['עדי'], 'live'); location.hash = 'table-now'; });
+    await x.waitForSelector('.card'); await x.getByRole('button', { name: 'הוסף שחקן', exact: true }).click(); A.equal(await x.locator('.names button').count(), 12); if (process.argv[2]) await x.screenshot({ path: process.argv[2] + '/13-add.png' });
+    await x.locator('.names button', { hasText: 'פז' }).click(); await x.waitForFunction(() => document.querySelectorAll('.names button').length === 11); await x.fill('#pname', 'חדש'); await x.getByRole('button', { name: 'הוסף לשולחן' }).click();
+    A.deepEqual(await x.evaluate(() => summarize(night()).rows.map(r => r.name).sort()), ['חדש', 'עדי', 'פז']); await x.evaluate(() => { stack = []; open({ s: 'people' }); });
+    await x.getByLabel('הסר את אלון').click(); A.ok(!(await x.evaluate(() => people().map(p => p.name))).includes('אלון')); await x.evaluate(() => savePerson('אלון')); A.ok((await x.evaluate(() => people().map(p => p.name))).includes('אלון')); await x.context().close(); }
   // demo data and wide screens
   await p.evaluate(() => demo()); await p.waitForSelector('.card'); { const d = await S(); A.equal(d.buyIn, 90000); A.deepEqual(d.rows.map(r => r.finished), [false, true, false, false, false]); A.equal(d.stale.length, 1); }
   await p.setViewportSize({ width: 1280, height: 860 }); await shot('9-desktop'); await p.setViewportSize({ width: 720, height: 860 }); await shot('10-pane');

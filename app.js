@@ -18,11 +18,19 @@ const nights = () => Object.entries(Store.all()).filter(([id]) => id[0] !== '_')
   .sort((a, b) => (a.status === 'closed') - (b.status === 'closed') || String(b.date).localeCompare(a.date) || b.createdAt - a.createdAt);
 
 const lastNight = () => nights().filter(n => !n.demo).sort((x, y) => y.createdAt - x.createdAt)[0];
-// The regular players, in the order they were saved.
-const people = () => { const seen = new Set(); return Object.entries(Store.all()).filter(([id]) => id[0] === '_').map(([id, p]) => ({ id, name: String(p.name), at: p.at || 0 }))
-  .sort((x, y) => x.at - y.at || x.id.localeCompare(y.id)).filter(p => !seen.has(p.name) && seen.add(p.name)); };
+// Everyone we know: the saved list in its order, then whoever played in a past night.
+// A name taken off the list stays in the store as hidden, so old nights do not bring it back.
+const saved = () => Object.entries(Store.all()).filter(([id]) => id[0] === '_').map(([id, p]) => ({ id, name: String(p.name), at: p.at || 0, hidden: !!p.hidden })).sort((x, y) => x.at - y.at || x.id.localeCompare(y.id));
+const people = () => {
+  const list = saved(), seen = new Set(list.filter(p => p.hidden).map(p => p.name)), all = list.filter(p => !p.hidden);
+  for (const n of nights()) if (!n.demo) for (const p of Object.values(n.players || {})) if (!p.removed) all.push({ id: '_y' + [...String(p.name)].map(c => c.codePointAt(0).toString(36)).join('-'), name: String(p.name), at: 0 });
+  return all.filter(p => !seen.has(p.name) && seen.add(p.name));
+};
 const namesIn = text => [...new Set(String(text).split(/[,\n;]+/).map(x => x.trim().slice(0, 24)).filter(Boolean))]; // "a, b, c" or one per line
-function savePerson(name) { if (!people().some(p => p.name === name)) Store.create('_' + uid(), { name, at: Math.max(Date.now(), ...people().map(p => p.at + 1)) }); }
+function savePerson(name) {
+  const all = saved(), old = all.filter(p => p.name === name); if (old.some(p => !p.hidden)) return;
+  Store.create(old[0]?.id || '_' + uid(), { name, at: Math.max(Date.now(), ...all.map(p => p.at + 1)) });
+}
 
 /* ---------- keeps nodes (and focus, taps, half-typed text) across redraws ---------- */
 function morph(a, b) {
@@ -200,7 +208,7 @@ function sheetHtml(d) {
     <div class="row"><a class="btn gold big" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(d.text)}">פתח בוואטסאפ</a><button type="button" class="big" data-a="back">סגור</button></div>`;
   if (d.s === 'new') {
     const last = lastNight(), came = last ? summarize(last).rows.map(r => r.name) : [], all = people();
-    const names = [...all, ...came.filter(x => !all.some(p => p.name === x)).map((name, i) => ({ id: '_x' + i, name }))];
+    const names = all;
     return `<h2 tabindex="-1" autofocus>ערב חדש</h2><label for="nbuy">עם כמה כל שחקן נכנס? (₪)</label><input id="nbuy" name="buyin" inputmode="decimal" dir="ltr" autocomplete="off" value="${val(last ? last.buyin : 10000)}">
       ${seatCount(last ? last.seats : 8)}
 <h3>מי משחק הערב?</h3><p class="dim">כל מי שתסמן ייכנס עם הסכום שלמעלה.</p>
@@ -236,7 +244,7 @@ function sheetHtml(d) {
     const free = d.i || Array.from({ length: n.seats }, (_, i) => i + 1).find(i => !s.rows.some(p => p.seat === i)) || 0;
     return `<h2 tabindex="-1" autofocus>${free ? `מי יושב במקום ${free}?` : 'מי מצטרף?'}</h2><label for="pbuy">עם כמה נכנס? (₪)</label><input id="pbuy" name="amount" inputmode="decimal" dir="ltr" autocomplete="off" value="${esc(d.amt ?? val(n.buyin))}"><input type="hidden" name="seat" value="${free}">
       ${known.length ? `<div class="picks names">${known.map(p => `<button type="button" data-k="${p.id}" data-a="join" data-v="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div>` : people().length ? '' : '<button type="button" class="link" data-a="open" data-s="people">הכן רשימת שחקנים קבועה</button>'}
-      <label for="pname">${known.length ? 'שחקן אחר' : 'שם'}</label><div class="amount"><input id="pname" name="name" maxlength="24" autocomplete="off"><button class="gold big">הוסף לשולחן</button></div><p class="err" id="err" role="alert"></p>
+      <label for="pname">${known.length ? 'שם אחר' : 'שם'}</label><div class="amount"><input id="pname" name="name" maxlength="24" autocomplete="off"><button class="gold big">הוסף לשולחן</button></div><p class="err" id="err" role="alert"></p>
       <div class="row"><button type="button" class="big" data-a="back">סיום</button></div>`;
   }
   if (d.s === 'gap') return `<h2>לסגור עם פער של ${money(Math.abs(s.gap))}?</h2><p>נכנסו ${money(s.buyIn)} ויצאו ${money(s.cashOut)}. שום נתון של שחקן לא ישתנה, והפער יופיע בסיכום.</p>
@@ -431,7 +439,7 @@ const acts = {
     if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const l = document.createElement('a'); l.href = URL.createObjectURL(file); l.download = file.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 10000);
   },
-  dropPerson(d) { const p = people().find(x => x.id === d.id); Store.remove(d.id); toast(`${p.name} הוסר מהרשימה`); },
+  dropPerson(d) { const p = people().find(x => x.id === d.id); saved().filter(x => x.name === p.name).forEach(x => Store.remove(x.id)); Store.create('_' + uid(), { name: p.name, at: 0, hidden: true }); toast(`${p.name} הוסר מהרשימה`); },
   seat(d) {
     const i = Number(d.i);
     if (!moving) return d.p ? acts.tap(d) : open({ s: 'add', i });

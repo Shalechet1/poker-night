@@ -51,7 +51,7 @@ const Store = (() => {
     const now = S.all(), names = new Set(Object.keys(now).filter(isPerson).map(id => now[id].name)); let nights = 0, people = 0;
     for (const [id, d] of Object.entries(file.data)) {
       if (!/^_?[\w-]+$/.test(id) || !d || typeof d !== 'object') continue;
-      if (isPerson(id)) { if (d.name && !names.has(d.name)) { push(id, { set: { name: String(d.name), at: Number(d.at) || 0 } }); names.add(d.name); people++; } }
+      if (isPerson(id)) { if (d.name && !names.has(d.name)) { push(id, { set: { name: String(d.name), at: Number(d.at) || 0, ...(d.hidden && { hidden: true }) } }); names.add(d.name); people++; } }
       else if (Number.isInteger(d.seats) && d.players && (!now[id] || (d.updatedAt || 0) > (now[id].updatedAt || 0))) { push(id, { set: d }); nights++; }
     }
     return { nights, people };
